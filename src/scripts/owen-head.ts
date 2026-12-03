@@ -348,9 +348,9 @@ export function mountOwenHead(
     aura?.remove();
     aura = document.createElement("span");
     aura.className = `head-aura head-aura-${kind}`;
-    if (kind === "flame") aura.innerHTML = FLAME_SVG;
+    aura.innerHTML = FLAME_SVG;
     aura.style.left = `${head.offsetLeft + head.offsetWidth / 2 - 80}px`;
-    aura.style.top = `${head.offsetTop + head.offsetHeight - (kind === "flame" ? 178 : 132)}px`;
+    aura.style.top = `${head.offsetTop + head.offsetHeight - 178}px`;
     aura.style.translate = `${x}px ${y}px`;
     card.append(aura);
     aura.animate(
@@ -415,15 +415,31 @@ export function mountOwenHead(
     }, CHARGE_MS);
   };
 
-  // Level 3: no charge, no shout. Colours drift, and for a while he steps
-  // just far enough out of the way of the cursor or finger, then tires.
+  // Level 3: no charge, no shout. A calm silver-blue aura with sparks
+  // drifting up off it, and for a while he steps just far enough out of the
+  // way of the cursor or finger, then tires.
+  let sparks = 0;
   const ultra = () => {
     busy = true;
     show(0);
     mode("ultra");
     wearAura("ultra");
     say("Now I'm not even trying.", 1800);
+    sparks = window.setInterval(() => {
+      const [cx, cy] = centre(x, y);
+      effect(
+        "head-spark",
+        `left:${cx + (Math.random() - 0.5) * 120}px;top:${cy + 20 + Math.random() * 40}px;height:${6 + Math.random() * 10}px`,
+        [
+          { opacity: 0, transform: "translateY(0)" },
+          { opacity: 1, offset: 0.2 },
+          { opacity: 0, transform: `translateY(${-70 - Math.random() * 60}px)` },
+        ],
+        700 + Math.random() * 400,
+      );
+    }, 90);
     levelTimer = window.setTimeout(() => {
+      window.clearInterval(sparks);
       mode("spent");
       dropAura();
       moveTo(0, 0);
@@ -642,6 +658,7 @@ export function mountOwenHead(
     window.clearTimeout(sayTimer);
     window.clearTimeout(homeTimer);
     window.clearTimeout(levelTimer);
+    window.clearInterval(sparks);
     seen.disconnect();
   });
 

@@ -2221,10 +2221,9 @@ td {
   opacity: 1;
 }
 
-/* Level 3: colours drift through the head, its afterimages and a slowly
-   turning halo, and every step he takes is a short glide. */
+/* Level 3: a silver-blue flame with a violet edge, white sparks rising,
+   pale blue afterimages, and every step he takes is a short glide. */
 .owen-head[data-mode="ultra"] {
-  animation: head-trip 3s linear infinite;
   transition:
     translate 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 400ms ease;
@@ -2249,50 +2248,46 @@ td {
 }
 
 .owen-head[data-mode="ultra"] ~ .head-ghost {
-  filter: hue-rotate(170deg) saturate(1.4) brightness(1.15);
+  filter: sepia(1) hue-rotate(175deg) saturate(1.8) brightness(1.25);
 }
 
 .head-aura-ultra {
   width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  background: conic-gradient(
-    #ff5f6d,
-    #ffc371,
-    #f9f871,
-    #5ef2a8,
-    #4fc3ff,
-    #a67cff,
-    #ff5fd2,
-    #ff5f6d
-  );
-  mask: radial-gradient(closest-side, transparent 56%, #000 60%, #000 78%, transparent 100%);
-  opacity: 0.75;
-  animation:
-    aura-spin 4s linear infinite,
-    aura-breathe 1.6s ease-in-out infinite alternate;
+  height: 200px;
   transition: translate 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-@keyframes head-trip {
-  from {
-    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.28)) hue-rotate(0deg) saturate(1.6);
-  }
-  to {
-    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.28)) hue-rotate(360deg) saturate(1.6);
-  }
+.head-aura-ultra svg {
+  animation-duration: 420ms;
 }
 
-@keyframes aura-spin {
-  to {
-    rotate: 360deg;
-  }
+.head-aura-ultra .flame {
+  animation-duration: 260ms;
 }
 
-@keyframes aura-breathe {
-  to {
-    scale: 1.08;
-  }
+.head-aura-ultra .flame + .flame {
+  animation-delay: -130ms;
+}
+
+.head-aura-ultra .flame-outer {
+  fill: #7b5cff;
+  fill-opacity: 0.45;
+  stroke: #cfeaff;
+}
+
+.head-aura-ultra .flame-inner {
+  fill: #9fdcff;
+  fill-opacity: 0.6;
+}
+
+.head-spark {
+  position: absolute;
+  z-index: 3;
+  width: 2px;
+  border-radius: 1px;
+  background: #fff;
+  box-shadow: 0 0 3px #9fdcff;
+  pointer-events: none;
 }
 
 .owen-head[data-bubble-right] .head-bubble {
