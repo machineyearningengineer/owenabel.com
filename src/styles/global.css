@@ -2093,13 +2093,138 @@ td {
   transform: scale(1);
 }
 
-.head-puff {
+.head-ghost,
+.head-dust {
   position: absolute;
   z-index: 1;
-  border: 1px solid var(--rule);
-  border-radius: 50%;
-  background: var(--paper);
   pointer-events: none;
+}
+
+.head-ghost {
+  width: 96px;
+  height: 104px;
+  background: url("/owen-head-sprite.webp") no-repeat;
+  background-size: calc(14 * 96px) 104px;
+}
+
+.head-dust {
+  border-radius: 50%;
+  background: var(--muted);
+  filter: blur(2px);
+}
+
+.head-streak,
+.head-charge,
+.head-ring,
+.head-aura {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.head-streak {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+/* Powered up: glowing eyes, gold charge lines and ring, a flame aura. */
+.owen-head[data-powered] ~ .head-streak {
+  height: 3px;
+  background: #ffc21a;
+}
+
+.head-charge {
+  z-index: 3;
+  width: 40px;
+  height: 2px;
+  background: #ffc21a;
+  transform-origin: 0 50%;
+}
+
+.head-ring {
+  width: 100px;
+  height: 100px;
+  border: 3px solid #ffc21a;
+  border-radius: 50%;
+}
+
+.head-aura {
+  width: 160px;
+  height: 200px;
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.owen-head[data-powered="on"] ~ .head-aura {
+  opacity: 1;
+}
+
+.head-aura svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 100%;
+  animation: aura-surge 220ms ease-in-out infinite alternate;
+}
+
+.head-aura .flame {
+  animation: flame-swap 140ms steps(1) infinite;
+}
+
+.head-aura .flame + .flame {
+  animation-delay: -70ms;
+}
+
+.flame-outer {
+  fill: #ffc21a;
+  fill-opacity: 0.6;
+  stroke: #ffe680;
+  stroke-width: 2;
+}
+
+.flame-inner {
+  fill: #fff4c2;
+  fill-opacity: 0.75;
+}
+
+@keyframes flame-swap {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes aura-surge {
+  to {
+    transform: scale(0.97, 1.06);
+  }
+}
+
+.head-eyes {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      circle at 37px 48px,
+      #fff 0 1.5px,
+      #ffe680 2.5px,
+      rgba(255, 194, 26, 0.6) 5px,
+      transparent 9px
+    ),
+    radial-gradient(
+      circle at 59px 48px,
+      #fff 0 1.5px,
+      #ffe680 2.5px,
+      rgba(255, 194, 26, 0.6) 5px,
+      transparent 9px
+    );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.owen-head[data-powered] .head-eyes {
+  opacity: 1;
 }
 
 .owen-head[data-bubble-right] .head-bubble {
