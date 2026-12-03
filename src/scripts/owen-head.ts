@@ -10,7 +10,8 @@
  * (any [data-play]) gets a shocked double-take.
  *
  * With `dare` (the homepage) it's a game in three levels, saved between
- * visits. Each level ends when you land a hit.
+ * visits. Each level ends when you land a hit. A win is remembered for 30
+ * days, then the game starts over.
  *   1. "Hit me." He dashes aside from the first three hits, taunting.
  *   2. "Bet you can't do it twice." The hit bounces off: glowing eyes, a
  *      charge, a flame aura. He teleports away from the next four.
@@ -37,7 +38,9 @@ const DASH_MS = 320;
 const TELEPORT_MS = 170;
 const CHARGE_MS = 900;
 const ULTRA_MS = 8000;
-const LEVEL_KEY = "owenabel-head-level";
+// Bump the version when the game changes, so everyone plays it again.
+const LEVEL_KEY = "owenabel-head-game-v1";
+const WON_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 const LEVELS = [
   {
     invite: "Hit me.",
@@ -145,10 +148,14 @@ export function mountOwenHead(
     let saved: string | null = null;
     try {
       saved = localStorage.getItem(LEVEL_KEY);
+      localStorage.removeItem("owenabel-head-level"); // the first release's key
     } catch {
       // Private mode: the game starts from level 1 every visit.
     }
-    level = saved === "done" ? 0 : Math.min(3, Math.max(1, Number(saved) || 1));
+    // Saved as the level reached ("2", "3") or the time of the win ("won:…").
+    const wonAt = Number(saved?.startsWith("won:") ? saved.slice(4) : NaN);
+    if (Date.now() - wonAt < WON_FOR_MS) level = 0;
+    else level = Math.min(3, Math.max(1, Number(saved) || 1));
     const eyes = document.createElement("span");
     eyes.className = "head-eyes";
     head.append(eyes);
@@ -532,7 +539,7 @@ export function mountOwenHead(
     dodges = 0;
     window.clearTimeout(homeTimer);
     try {
-      localStorage.setItem(LEVEL_KEY, level ? String(level) : "done");
+      localStorage.setItem(LEVEL_KEY, level ? String(level) : `won:${Date.now()}`);
     } catch {
       // The game starts over next visit.
     }
@@ -546,11 +553,14 @@ export function mountOwenHead(
     });
   };
 
-  const poke = () => {
+  const poke = (event: MouseEvent) => {
     // A touch keeps its click on the head even after he's dashed off.
     const state = head.dataset.mode;
     if (state === "charging" || state === "ultra" || performance.now() - dodgedAt < 700) return;
-    if (level && head.dataset.dare === undefined && (dodges > 0 || state)) return caught();
+    // Enter or Space (a click with no pointer) can't be dodged: it lands.
+    const keyboard = event.detail === 0;
+    if (level && (keyboard || (head.dataset.dare === undefined && (dodges > 0 || state))))
+      return caught();
     if (level) return;
     const mood = head.dataset.mood;
     if (mood === "annoyed" || mood === "sigh") return;
