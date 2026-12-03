@@ -2128,8 +2128,8 @@ td {
   background: var(--ink);
 }
 
-/* Powered up: glowing eyes, gold charge lines and ring, a flame aura. */
-.owen-head[data-powered] ~ .head-streak {
+/* Level 2: glowing eyes, gold charge lines and ring, a flame aura. */
+.owen-head:is([data-mode="charging"], [data-mode="flame"]) ~ .head-streak {
   height: 3px;
   background: #ffc21a;
 }
@@ -2149,15 +2149,9 @@ td {
   border-radius: 50%;
 }
 
-.head-aura {
+.head-aura-flame {
   width: 160px;
   height: 200px;
-  opacity: 0;
-  transition: opacity 250ms ease;
-}
-
-.owen-head[data-powered="on"] ~ .head-aura {
-  opacity: 1;
 }
 
 .head-aura svg {
@@ -2223,8 +2217,82 @@ td {
   transition: opacity 150ms ease;
 }
 
-.owen-head[data-powered] .head-eyes {
+.owen-head:is([data-mode="charging"], [data-mode="flame"], [data-mode="ultra"]) .head-eyes {
   opacity: 1;
+}
+
+/* Level 3: colours drift through the head, its afterimages and a slowly
+   turning halo, and every step he takes is a short glide. */
+.owen-head[data-mode="ultra"] {
+  animation: head-trip 3s linear infinite;
+  transition:
+    translate 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 400ms ease;
+}
+
+.owen-head[data-mode="ultra"] .head-eyes {
+  background:
+    radial-gradient(
+      circle at 37px 48px,
+      #fff 0 1.5px,
+      #d9f6ff 2.5px,
+      rgba(160, 230, 255, 0.6) 5px,
+      transparent 9px
+    ),
+    radial-gradient(
+      circle at 59px 48px,
+      #fff 0 1.5px,
+      #d9f6ff 2.5px,
+      rgba(160, 230, 255, 0.6) 5px,
+      transparent 9px
+    );
+}
+
+.owen-head[data-mode="ultra"] ~ .head-ghost {
+  filter: hue-rotate(170deg) saturate(1.4) brightness(1.15);
+}
+
+.head-aura-ultra {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: conic-gradient(
+    #ff5f6d,
+    #ffc371,
+    #f9f871,
+    #5ef2a8,
+    #4fc3ff,
+    #a67cff,
+    #ff5fd2,
+    #ff5f6d
+  );
+  mask: radial-gradient(closest-side, transparent 56%, #000 60%, #000 78%, transparent 100%);
+  opacity: 0.75;
+  animation:
+    aura-spin 4s linear infinite,
+    aura-breathe 1.6s ease-in-out infinite alternate;
+  transition: translate 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes head-trip {
+  from {
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.28)) hue-rotate(0deg) saturate(1.6);
+  }
+  to {
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.28)) hue-rotate(360deg) saturate(1.6);
+  }
+}
+
+@keyframes aura-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes aura-breathe {
+  to {
+    scale: 1.08;
+  }
 }
 
 .owen-head[data-bubble-right] .head-bubble {

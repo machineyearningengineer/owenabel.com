@@ -9,10 +9,13 @@
  * a cartoon vein, then a sigh, and back to normal. Playing the voice line
  * (any [data-play]) gets a shocked double-take.
  *
- * With `dare` (the homepage), until someone has caught him once, he says
- * "Hit me." and dashes aside from the first three hits, taunting each miss.
- * The fourth lands. Now and then a hit powers him up instead (glowing eyes,
- * a charge, a flame aura) and for a few seconds nothing can touch him.
+ * With `dare` (the homepage) it's a game in three levels, saved between
+ * visits. Each level ends when you land a hit.
+ *   1. "Hit me." He dashes aside from the first three hits, taunting.
+ *   2. "Bet you can't do it twice." The hit bounces off: glowing eyes, a
+ *      charge, a flame aura. He teleports away from the next four.
+ *   3. "Last one." Colours drift and, with no effort at all, he steps out
+ *      from under the cursor (or a finger) for eight seconds, then tires.
  */
 const DIRECTIONS = 8;
 const WINCE = 9;
@@ -30,26 +33,37 @@ const CLICK_WINDOW_MS = 4000;
 const ANNOYED_MS = 1800;
 const SIGH_MS = 1000;
 const SHOCKED_MS = 1100;
-const TAUNTS = ["Missed me.", "Too slow.", "Nearly!"];
 const DASH_MS = 320;
-const CAUGHT_KEY = "owenabel-head-caught";
-// Now and then a hit powers him up instead: his eyes glow, he shakes while
-// energy gathers in, then bursts into a flame aura. For a few seconds he
-// teleports away from every hit (and on a mouse, from the cursor itself).
-const POWER_CHANCE = 0.15;
+const TELEPORT_MS = 170;
 const CHARGE_MS = 900;
-const POWER_MS = 6000;
-const POWER_DASH_MS = 170;
+const ULTRA_MS = 8000;
+const LEVEL_KEY = "owenabel-head-level";
+const LEVELS = [
+  {
+    invite: "Hit me.",
+    taunts: ["Missed me.", "Too slow.", "Nearly!"],
+    caught: "Ow! Fine, you got me.",
+  },
+  {
+    invite: "Bet you can't do it twice.",
+    taunts: ["Nope.", "Over here.", "Yawn.", "Try harder."],
+    caught: "Ow! Okay, okay.",
+  },
+  {
+    invite: "Last one. Final form.",
+    taunts: ["Mm.", "Relax.", "Barely moving.", "Breathe."],
+    caught: "You win. Properly.",
+  },
+];
 // Two shapes of the same flame, swapped rapidly so it flickers.
 const FLAMES = [
   "M80 198C40 196 18 170 20 135C21 112 12 98 6 70C20 84 26 88 30 92C28 66 34 40 46 18C50 44 56 58 62 64C64 40 72 20 80 2C88 20 96 40 98 64C104 58 110 44 114 18C126 40 132 66 130 92C134 88 140 84 154 70C148 98 139 112 140 135C142 170 120 196 80 198Z",
   "M80 198C38 196 16 168 18 136C19 110 14 96 12 60C22 78 28 86 32 90C30 62 38 44 40 26C52 46 56 56 62 62C66 42 76 26 82 6C90 22 94 42 96 62C104 54 112 46 120 26C124 46 130 62 128 90C132 86 140 78 148 60C146 96 141 110 142 136C144 168 122 196 80 198Z",
 ];
-const AURA_SVG = `<svg viewBox="0 0 160 200" aria-hidden="true">${FLAMES.map(
+const FLAME_SVG = `<svg viewBox="0 0 160 200" aria-hidden="true">${FLAMES.map(
   (d) =>
     `<g class="flame"><path d="${d}" class="flame-outer"/><path d="${d}" class="flame-inner" transform="translate(80 200) scale(0.7) translate(-80 -200)"/></g>`,
 ).join("")}</svg>`;
-const POWER_TAUNTS = ["Nope.", "Too slow.", "Yawn.", "Over here.", "Try harder."];
 
 // Options: `rest` is the face it returns to (the 404 rests shocked) and
 // `still` turns off looking around, so only clicks change the face.
@@ -114,28 +128,35 @@ export function mountOwenHead(
   // Hold the anger, sigh it out, then relax.
   const coolDown = () => feel("sigh", SIGH, SIGH_MS, settle);
 
-  // The dare. `dodges` counts misses so far; -1 means the game is off.
+  // The game. `level` is 1–3 while it runs (0 when off or won); `dodges`
+  // counts misses in this level. `x`, `y` are his offset from home.
   const bubble = head.querySelector<HTMLElement>("[data-head-bubble]");
-  let dodges = -1;
+  let level = 0;
+  let dodges = 0;
   let x = 0;
+  let y = 0;
   let dodgedAt = 0;
+  let saidAt = 0;
   let sayTimer = 0;
   let homeTimer = 0;
-  let powerTimer = 0;
-  let poweredUntil = 0;
-  const powered = () => performance.now() < poweredUntil;
-  if (dare) {
+  let levelTimer = 0;
+  let aura: HTMLElement | undefined;
+  if (dare && bubble && !reducedMotion.matches) {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(LEVEL_KEY);
+    } catch {
+      // Private mode: the game starts from level 1 every visit.
+    }
+    level = saved === "done" ? 0 : Math.min(3, Math.max(1, Number(saved) || 1));
     const eyes = document.createElement("span");
     eyes.className = "head-eyes";
     head.append(eyes);
   }
-  if (dare && bubble && !reducedMotion.matches) {
-    try {
-      if (!localStorage.getItem(CAUGHT_KEY)) dodges = 0;
-    } catch {
-      dodges = 0;
-    }
-  }
+  const mode = (state?: string) => {
+    if (state) head.dataset.mode = state;
+    else delete head.dataset.mode;
+  };
 
   // Speak from his left unless the bubble would run off the screen there;
   // if neither side has room, take the roomier one and wrap.
@@ -153,11 +174,16 @@ export function mountOwenHead(
 
   const say = (text: string, ms = 1600) => {
     if (!bubble) return;
+    saidAt = performance.now();
     bubble.textContent = text;
     place();
     bubble.dataset.show = "";
     window.clearTimeout(sayTimer);
     if (ms) sayTimer = window.setTimeout(() => delete bubble.dataset.show, ms);
+  };
+  const taunt = (ms = 900) => {
+    const lines = LEVELS[level - 1]?.taunts ?? [];
+    say(lines[Math.floor(Math.random() * lines.length)] ?? "", ms);
   };
 
   // Effects live on the card beside the head and remove themselves.
@@ -178,28 +204,32 @@ export function mountOwenHead(
       () => el.remove(),
     );
   };
-  const centre = (at: number) =>
-    [head.offsetLeft + at + head.offsetWidth / 2, head.offsetTop + head.offsetHeight / 2] as const;
+  const centre = (atX: number, atY = 0) =>
+    [
+      head.offsetLeft + atX + head.offsetWidth / 2,
+      head.offsetTop + atY + head.offsetHeight / 2,
+    ] as const;
+  const ghost = (atX: number, atY: number, opacity: number, ms: number) =>
+    effect(
+      "head-ghost",
+      `left:${head.offsetLeft + atX}px;top:${head.offsetTop + atY}px;background-position:${getComputedStyle(head).backgroundPosition}`,
+      [{ opacity }, { opacity: 0 }],
+      ms,
+    );
 
   // Where he was: afterimages, speed lines to where he went, and dust.
-  const trail = (at: number, to: number, lean: number) => {
-    const frame = getComputedStyle(head).backgroundPosition;
+  const trail = (at: number, to: number) => {
+    const lean = to < at ? -1 : 1;
     for (let index = 0; index < 3; index += 1) {
-      effect(
-        "head-ghost",
-        `left:${head.offsetLeft + at + (to - at) * index * 0.3}px;top:${head.offsetTop}px;background-position:${frame}`,
-        [{ opacity: 0.25 + index * 0.15 }, { opacity: 0 }],
-        260 + index * 60,
-      );
+      ghost(at + (to - at) * index * 0.3, 0, 0.25 + index * 0.15, 260 + index * 60);
     }
-    const [fromX, y] = centre(at);
+    const [fromX, cy] = centre(at);
     const [toX] = centre(to);
     for (const [index, dy] of [-28, -6, 16, 34].entries()) {
       const width = Math.abs(toX - fromX) * (0.55 + Math.random() * 0.45);
-      const left = lean < 0 ? toX : toX - width;
       effect(
         "head-streak",
-        `left:${left}px;top:${y + dy}px;width:${width}px;transform-origin:${lean < 0 ? "left" : "right"}`,
+        `left:${lean < 0 ? toX : toX - width}px;top:${cy + dy}px;width:${width}px;transform-origin:${lean < 0 ? "left" : "right"}`,
         [
           { opacity: 0.9, transform: "scaleX(1)" },
           { opacity: 0, transform: "scaleX(0)" },
@@ -212,14 +242,15 @@ export function mountOwenHead(
     for (let index = 0; index < 4; index += 1) {
       const size = 10 + Math.random() * 10;
       const cx = head.offsetLeft + at + head.offsetWidth * (0.25 + index * 0.17);
-      const dx = -lean * (10 + Math.random() * 26);
-      const dy = -(6 + Math.random() * 16);
       effect(
         "head-dust",
         `left:${cx - size / 2}px;top:${base - size / 2}px;width:${size}px;height:${size}px`,
         [
           { opacity: 0.3, transform: "translate(0, 0) scale(0.4)" },
-          { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(1.8)` },
+          {
+            opacity: 0,
+            transform: `translate(${-lean * (10 + Math.random() * 26)}px, ${-(6 + Math.random() * 16)}px) scale(1.8)`,
+          },
         ],
         560 + Math.random() * 260,
         index * 20,
@@ -227,19 +258,45 @@ export function mountOwenHead(
     }
   };
 
-  // Dash sideways: crouch, stretch into a leaning hop, squash on landing,
-  // then look back at the reader.
+  // Instant transmission: short lines flare sideways where he vanishes and
+  // again where he appears, with no path between.
+  const flare = (atX: number, delay = 0) => {
+    const [cx, cy] = centre(atX);
+    for (const dy of [-34, -16, 0, 18, 36]) {
+      const width = 34 + Math.random() * 34;
+      effect(
+        "head-streak",
+        `left:${cx - width / 2}px;top:${cy + dy}px;width:${width}px`,
+        [
+          { opacity: 1, transform: "scaleX(0.1)" },
+          { opacity: 0, transform: "scaleX(1.6)" },
+        ],
+        240,
+        delay,
+      );
+    }
+  };
+
+  const moveTo = (toX: number, toY: number) => {
+    x = toX;
+    y = toY;
+    head.style.translate = `${x}px ${y}px`;
+    if (aura) aura.style.translate = `${x}px ${y}px`;
+    place();
+  };
+
+  // Level 1: crouch, stretch into a leaning hop, squash on landing, then
+  // look back at the reader.
   const dash = (to: number, ms = DASH_MS) => {
     const from = x;
+    const fromY = y;
     const lean = to < from ? -1 : 1;
-    x = to;
-    head.style.translate = `${to}px 0`;
-    place();
-    trail(from, to, lean);
+    moveTo(to, 0);
+    trail(from, to);
     head.animate(
       [
-        { translate: `${from}px 0`, rotate: "0deg", scale: "1 1" },
-        { translate: `${from}px 4px`, rotate: "0deg", scale: "1.12 0.88", offset: 0.12 },
+        { translate: `${from}px ${fromY}px`, rotate: "0deg", scale: "1 1" },
+        { translate: `${from}px ${fromY + 4}px`, rotate: "0deg", scale: "1.12 0.88", offset: 0.12 },
         {
           translate: `${(from + to) / 2}px -16px`,
           rotate: `${lean * 14}deg`,
@@ -251,7 +308,28 @@ export function mountOwenHead(
       ],
       { duration: ms, easing: "ease-out" },
     );
-    show(to < from ? 3 : 7);
+    if (level !== 3) show(to < from ? 3 : 7);
+  };
+
+  // Level 2: he squeezes to a sliver and the sliver reappears at the new
+  // spot, aura and all. Half the time it's a streak, half a transmission.
+  const teleport = (to: number) => {
+    const from = x;
+    const fromY = y;
+    moveTo(to, 0);
+    if (Math.random() < 0.5) trail(from, to);
+    else {
+      flare(from);
+      flare(to, TELEPORT_MS * 0.5);
+    }
+    const zip: Keyframe[] = [
+      { translate: `${from}px ${fromY}px`, scale: "1 1" },
+      { translate: `${from}px ${fromY}px`, scale: "0.06 1.3", offset: 0.45 },
+      { translate: `${to}px 0`, scale: "0.06 1.3", offset: 0.55 },
+      { translate: `${to}px 0`, scale: "1 1" },
+    ];
+    head.animate(zip, { duration: TELEPORT_MS });
+    aura?.animate(zip, { duration: TELEPORT_MS });
   };
 
   // Somewhere along the card at least a head's width from here.
@@ -264,67 +342,44 @@ export function mountOwenHead(
     return spots[Math.floor(Math.random() * spots.length)] ?? (x < -room / 2 ? 0 : -room);
   };
 
-  // Powered up he doesn't dash, he teleports: squeezes to a sliver, and
-  // the sliver reappears at the new spot, aura and all.
-  let aura: HTMLElement | undefined;
-  const teleport = (to: number) => {
-    const from = x;
-    x = to;
-    head.style.translate = `${to}px 0`;
-    place();
-    trail(from, to, to < from ? -1 : 1);
-    const zip: Keyframe[] = [
-      { translate: `${from}px 0`, scale: "1 1" },
-      { translate: `${from}px 0`, scale: "0.06 1.3", offset: 0.45 },
-      { translate: `${to}px 0`, scale: "0.06 1.3", offset: 0.55 },
-      { translate: `${to}px 0`, scale: "1 1" },
-    ];
-    head.animate(zip, { duration: POWER_DASH_MS });
-    if (aura) {
-      aura.style.translate = `${to}px 0`;
-      aura.animate(zip, { duration: POWER_DASH_MS });
-    }
-  };
-
-  const powerDodge = () => {
-    if (head.dataset.powered !== "on") return;
-    dodgedAt = performance.now();
-    teleport(nextSpot());
-    if (Math.random() < 0.6)
-      say(POWER_TAUNTS[Math.floor(Math.random() * POWER_TAUNTS.length)] ?? "", 900);
-  };
-
-  const powerDown = () => {
-    poweredUntil = 0;
-    delete head.dataset.powered;
-    settle();
-    say("Phew. Normal again.", 1800);
-    if (dodges < 0 && x) window.setTimeout(() => dash(0, 600), 900);
-  };
-
-  // The hit bounces off. His eyes light up, he shakes while lines of energy
-  // gather in, then the aura bursts out with a ring.
-  const powerUp = () => {
+  const wearAura = (kind: "flame" | "ultra") => {
     const card = head.offsetParent;
     if (!card) return;
-    poweredUntil = performance.now() + CHARGE_MS + POWER_MS;
-    window.clearTimeout(homeTimer);
-    window.clearTimeout(moodTimer);
-    delete head.dataset.dare;
-    delete head.dataset.mood;
+    aura?.remove();
+    aura = document.createElement("span");
+    aura.className = `head-aura head-aura-${kind}`;
+    if (kind === "flame") aura.innerHTML = FLAME_SVG;
+    aura.style.left = `${head.offsetLeft + head.offsetWidth / 2 - 80}px`;
+    aura.style.top = `${head.offsetTop + head.offsetHeight - (kind === "flame" ? 178 : 132)}px`;
+    aura.style.translate = `${x}px ${y}px`;
+    card.append(aura);
+    aura.animate(
+      [
+        { opacity: 0, scale: "0.3" },
+        { opacity: 1, scale: "1.25", offset: 0.6 },
+        { opacity: 1, scale: "1" },
+      ],
+      { duration: kind === "flame" ? 380 : 900, easing: "ease-out" },
+    );
+  };
+  const dropAura = () => {
+    const leaving = aura;
+    aura = undefined;
+    leaving
+      ?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards" })
+      .finished.then(
+        () => leaving.remove(),
+        () => leaving.remove(),
+      );
+  };
+
+  // Level 2 starts: the hit bounces off. His eyes light up, he shakes while
+  // lines of energy gather in, then the aura bursts out with a ring.
+  const powerUp = () => {
     busy = true;
     show(0);
-    head.dataset.powered = "charging";
+    mode("charging");
     say("Oh, it's like that?", CHARGE_MS);
-    if (!aura) {
-      aura = document.createElement("span");
-      aura.className = "head-aura";
-      aura.innerHTML = AURA_SVG;
-      card.append(aura);
-    }
-    aura.style.left = `${head.offsetLeft - 32}px`;
-    aura.style.top = `${head.offsetTop - 74}px`;
-    aura.style.translate = `${x}px 0`;
     const shake: Keyframe[] = [];
     for (let index = 0; index < 14; index += 1) {
       shake.push({ translate: `${x + (index % 2 ? 2 : -2)}px ${(index % 3) - 1}px` });
@@ -344,17 +399,9 @@ export function mountOwenHead(
         (index / 12) * CHARGE_MS * 0.75,
       );
     }
-    window.clearTimeout(powerTimer);
-    powerTimer = window.setTimeout(() => {
-      head.dataset.powered = "on";
-      aura?.animate(
-        [
-          { opacity: 0, scale: "0.3" },
-          { opacity: 1, scale: "1.25", offset: 0.6 },
-          { opacity: 1, scale: "1" },
-        ],
-        { duration: 380, easing: "ease-out" },
-      );
+    levelTimer = window.setTimeout(() => {
+      mode("flame");
+      wearAura("flame");
       effect(
         "head-ring",
         `left:${cx - 50}px;top:${cy - 50}px`,
@@ -365,50 +412,130 @@ export function mountOwenHead(
         520,
       );
       say("Can't touch me.", 1400);
-      powerTimer = window.setTimeout(powerDown, POWER_MS);
     }, CHARGE_MS);
   };
 
-  const dodge = (event: PointerEvent) => {
-    if (reducedMotion.matches || event.button > 0) return;
-    if (powered()) return powerDodge();
-    // Not on the very first hit: the dare gets to play out first.
-    if (dodges !== 0 && Math.random() < POWER_CHANCE) return powerUp();
-    if (dodges < 0 || dodges >= TAUNTS.length) return;
-    delete head.dataset.dare;
-    dodgedAt = performance.now();
-    dash(nextSpot());
-    say(TAUNTS[dodges] ?? "");
-    dodges += 1;
-    // Left alone, he wanders back and asks again.
+  // Level 3: no charge, no shout. Colours drift, and for a while he steps
+  // just far enough out of the way of the cursor or finger, then tires.
+  const ultra = () => {
+    busy = true;
+    show(0);
+    mode("ultra");
+    wearAura("ultra");
+    say("Now I'm not even trying.", 1800);
+    levelTimer = window.setTimeout(() => {
+      mode("spent");
+      dropAura();
+      moveTo(0, 0);
+      say("Okay. That was everything I had.", 2400);
+    }, ULTRA_MS);
+  };
+
+  // Step the least distance that puts (px, py) just outside his reach. If
+  // the card's edge is in the way, he transmits to the far side instead.
+  const sidestep = (px: number, py: number) => {
+    const card = (head.offsetParent as HTMLElement | null)?.getBoundingClientRect();
+    if (!card) return;
+    const [hx, hy] = centre(x, y);
+    const dx = card.left + hx - px;
+    const dy = card.top + hy - py;
+    const reach = head.offsetWidth * 0.62;
+    const distance = Math.hypot(dx, dy);
+    if (distance >= reach) return;
+    const angle = distance < 1 ? Math.random() * Math.PI * 2 : Math.atan2(dy, dx);
+    const push = reach + 10 - distance;
+    const nx = Math.min(
+      card.width - head.offsetLeft - head.offsetWidth,
+      Math.max(-head.offsetLeft, x + Math.cos(angle) * push),
+    );
+    const ny = Math.min(50, Math.max(-50, y + Math.sin(angle) * push));
+    const [fromX, fromY] = [x, y];
+    const now = performance.now();
+    if (Math.hypot(nx - x - Math.cos(angle) * push, ny - y - Math.sin(angle) * push) > 4) {
+      flare(x);
+      moveTo(nextSpot(), 0);
+      flare(x, 60);
+    } else moveTo(nx, ny);
+    // Afterimages strung along the step, lingering: the one he left first
+    // is the clearest, as if he were still there.
+    if (now - dodgedAt > 60) {
+      for (const [index, along] of [0, 0.4, 0.75].entries()) {
+        ghost(
+          fromX + (x - fromX) * along,
+          fromY + (y - fromY) * along,
+          0.55 - index * 0.13,
+          800 - index * 120,
+        );
+      }
+    }
+    dodgedAt = now;
+    if (now - saidAt > 2600 && Math.random() < 0.3) taunt(1000);
+  };
+
+  const wander = () => {
     window.clearTimeout(homeTimer);
     homeTimer = window.setTimeout(() => {
-      if (dodges < 0) return;
-      dash(0, 600);
-      say("Scared?", 2200);
+      if (level === 1 && x) {
+        dash(0, 600);
+        say("Scared?", 2200);
+      } else if (level === 2 && head.dataset.mode === "flame" && x) teleport(0);
     }, 6000);
   };
 
+  const dodge = (event: PointerEvent) => {
+    if (!level || event.button > 0) return;
+    const state = head.dataset.mode;
+    delete head.dataset.dare;
+    if (level === 1 && dodges < 3) {
+      dodgedAt = performance.now();
+      dash(nextSpot());
+      say(LEVELS[0]?.taunts[dodges] ?? "");
+      dodges += 1;
+      wander();
+    } else if (level === 2 && !state) {
+      dodgedAt = performance.now();
+      powerUp();
+    } else if (level === 2 && state === "flame" && dodges < 4) {
+      dodgedAt = performance.now();
+      teleport(nextSpot());
+      if (Math.random() < 0.6) taunt();
+      dodges += 1;
+      wander();
+    } else if (level === 3 && !state) {
+      dodgedAt = performance.now();
+      ultra();
+      sidestep(event.clientX, event.clientY);
+    } else if (level === 3 && state === "ultra") {
+      sidestep(event.clientX, event.clientY);
+    }
+  };
+
   const caught = () => {
-    dodges = -1;
+    const was = level;
+    level = was === 3 ? 0 : was + 1;
+    dodges = 0;
     window.clearTimeout(homeTimer);
     try {
-      localStorage.setItem(CAUGHT_KEY, "1");
+      localStorage.setItem(LEVEL_KEY, level ? String(level) : "done");
     } catch {
-      // He'll just dare them again next time.
+      // The game starts over next visit.
     }
-    delete head.dataset.dare;
-    say("Ow! Fine, you got me.", 2200);
+    mode();
+    dropAura();
+    say(LEVELS[was - 1]?.caught ?? "", 2200);
     feel("wince", WINCE, 900, () => {
       settle();
-      if (x) dash(0, 700);
+      if (x || y) dash(0, 700);
+      if (level) levelTimer = window.setTimeout(invite, 2600);
     });
   };
 
   const poke = () => {
     // A touch keeps its click on the head even after he's dashed off.
-    if (powered() || performance.now() - dodgedAt < 700) return;
-    if (dodges >= 0) return caught();
+    const state = head.dataset.mode;
+    if (state === "charging" || state === "ultra" || performance.now() - dodgedAt < 700) return;
+    if (level && head.dataset.dare === undefined && (dodges > 0 || state)) return caught();
+    if (level) return;
     const mood = head.dataset.mood;
     if (mood === "annoyed" || mood === "sigh") return;
     const now = performance.now();
@@ -423,18 +550,37 @@ export function mountOwenHead(
     }
   };
 
+  // Dare them to start a level, once the homepage intro has handed over.
+  const invite = () => {
+    if (signal.aborted || !level) return;
+    if (document.documentElement.dataset.intro) return void window.setTimeout(invite, 300);
+    levelTimer = window.setTimeout(() => {
+      if (signal.aborted || !level) return;
+      head.dataset.dare = "";
+      say(LEVELS[level - 1]?.invite ?? "", 0);
+    }, 900);
+  };
+
   document.addEventListener(
     "pointermove",
     (event) => {
       if (still || event.pointerType !== "mouse" || reducedMotion.matches) return;
       // Powered up, he doesn't wait to be hit: the cursor gets near, he's gone.
-      if (powered()) {
+      const state = head.dataset.mode;
+      if (state === "ultra") return sidestep(event.clientX, event.clientY);
+      if (state === "flame" && dodges < 4) {
         const rect = head.getBoundingClientRect();
         const near = Math.hypot(
           event.clientX - (rect.left + rect.width / 2),
           event.clientY - (rect.top + rect.height / 2),
         );
-        if (near < rect.width * 0.75 && performance.now() - dodgedAt > 220) powerDodge();
+        if (near < rect.width * 0.75 && performance.now() - dodgedAt > 220) {
+          dodgedAt = performance.now();
+          teleport(nextSpot());
+          if (Math.random() < 0.6) taunt();
+          dodges += 1;
+          wander();
+        }
         return;
       }
       if (busy) return;
@@ -495,20 +641,9 @@ export function mountOwenHead(
     window.clearTimeout(settleTimer);
     window.clearTimeout(sayTimer);
     window.clearTimeout(homeTimer);
-    window.clearTimeout(powerTimer);
+    window.clearTimeout(levelTimer);
     seen.disconnect();
   });
-
-  // Dare them once the homepage intro has handed the head over.
-  const invite = () => {
-    if (signal.aborted || dodges !== 0) return;
-    if (document.documentElement.dataset.intro) return void window.setTimeout(invite, 300);
-    window.setTimeout(() => {
-      if (signal.aborted || dodges !== 0) return;
-      head.dataset.dare = "";
-      say("Hit me.", 0);
-    }, 900);
-  };
 
   // Show the head once the sheet has decoded, so it never appears half-loaded.
   const sheet = new Image();
@@ -517,6 +652,6 @@ export function mountOwenHead(
     if (signal.aborted) return;
     head.dataset.ready = "true";
     idle();
-    if (dodges === 0) invite();
+    if (level) invite();
   });
 }
