@@ -112,7 +112,7 @@ const londonTime = new Intl.DateTimeFormat("en-GB", {
           class="owen-head"
           data-owen-head
           aria-label="My head. It follows your cursor or finger; tap it."
-        ></button>
+        ><span class="head-bubble" data-head-bubble aria-hidden="true"></span></button>
         <aside class="invoice-box" aria-label="At a glance">
         <dl>
           <dt>Document:</dt>
@@ -224,7 +224,7 @@ const londonTime = new Intl.DateTimeFormat("en-GB", {
   onPage((signal) => {
 
     const head = document.querySelector<HTMLElement>("[data-owen-head]");
-    if (head) mountOwenHead(head, signal);
+    if (head) mountOwenHead(head, signal, { dare: true });
 
   const clock = document.querySelector<HTMLElement>("[data-london-clock]");
   const zone = document.querySelector<HTMLElement>("[data-london-zone]");
