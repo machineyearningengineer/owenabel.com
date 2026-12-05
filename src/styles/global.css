@@ -1926,7 +1926,7 @@ td {
     transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.owen-head[data-mood="annoyed"]::after {
+.owen-head:is([data-mood="annoyed"], [data-mood="rage"])::after {
   opacity: 1;
   transform: scale(1) rotate(0deg);
   animation: vein-throb 600ms ease-in-out 3;
@@ -2117,6 +2117,74 @@ td {
 
 .owen-head:is([data-mode="charging"], [data-mode="flame"], [data-mode="ultra"]) .head-eyes {
   opacity: 1;
+}
+
+/* Too angry: red eyes and two laser beams from them. */
+.owen-head[data-mood="rage"] .head-eyes {
+  background:
+    radial-gradient(
+      circle at 37px 48px,
+      #fff 0 1.5px,
+      #ff6b5e 2.5px,
+      rgba(255, 40, 30, 0.65) 5px,
+      transparent 10px
+    ),
+    radial-gradient(
+      circle at 62px 48px,
+      #fff 0 1.5px,
+      #ff6b5e 2.5px,
+      rgba(255, 40, 30, 0.65) 5px,
+      transparent 10px
+    );
+  opacity: 1;
+}
+
+.head-laser {
+  position: absolute;
+  z-index: 3;
+  width: 240px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, #ff3b2f 15%, rgba(255, 59, 47, 0));
+  box-shadow: 0 0 6px rgba(255, 40, 30, 0.7);
+  pointer-events: none;
+  transform-origin: 0 50%;
+}
+
+.head-impact,
+.head-scorch {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.head-impact {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 15%, #ff6b3d 35%, rgba(255, 40, 30, 0) 70%);
+}
+
+.head-scorch {
+  width: 32px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(40, 20, 10, 0.9),
+    rgba(255, 90, 30, 0.5) 60%,
+    transparent
+  );
+  filter: blur(1px);
+}
+
+.head-flash {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: #fff3ee;
+  pointer-events: none;
 }
 
 /* Level 3: a silver-blue flame with a violet edge, white sparks rising,

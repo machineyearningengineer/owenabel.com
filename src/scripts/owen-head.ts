@@ -6,7 +6,9 @@
  * With no cursor (or a still one) it glances around on its own. On touch
  * screens it looks toward where you touch and glances the way you scroll.
  * Clicks escalate within a few seconds: wince, then teary, then annoyed with
- * a cartoon vein, then a sigh, and back to normal. Playing the voice line
+ * a cartoon vein, then a sigh, and back to normal. Sometimes that's too
+ * much: his eyes go red and he fires two short laser beams before he sighs
+ * it out. Playing the voice line
  * (any [data-play]) gets a shocked double-take.
  *
  * With `dare` (the homepage) it's a game in three levels, saved between
@@ -32,6 +34,12 @@ const TEARY_AFTER_CLICKS = 3;
 const ANNOY_AFTER_CLICKS = 5;
 const CLICK_WINDOW_MS = 4000;
 const ANNOYED_MS = 1800;
+const RAGE_CHANCE = 0.4;
+const RAGE_MS = 1300;
+// Where his eyes are in the annoyed frame, in px from the head's corner.
+const EYES = [37, 62];
+const EYE_Y = 48;
+const BEAM = 240;
 const SIGH_MS = 1000;
 const SHOCKED_MS = 1100;
 const DASH_MS = 320;
@@ -144,6 +152,9 @@ export function mountOwenHead(
   let homeTimer = 0;
   let levelTimer = 0;
   let aura: HTMLElement | undefined;
+  const eyes = document.createElement("span");
+  eyes.className = "head-eyes";
+  head.append(eyes);
   if (dare && bubble && !reducedMotion.matches) {
     let saved: string | null = null;
     try {
@@ -156,9 +167,6 @@ export function mountOwenHead(
     const wonAt = Number(saved?.startsWith("won:") ? saved.slice(4) : NaN);
     if (Date.now() - wonAt < WON_FOR_MS) level = 0;
     else level = Math.min(3, Math.max(1, Number(saved) || 1));
-    const eyes = document.createElement("span");
-    eyes.className = "head-eyes";
-    head.append(eyes);
   }
   const mode = (state?: string) => {
     if (state) head.dataset.mode = state;
@@ -533,6 +541,118 @@ export function mountOwenHead(
     }
   };
 
+  // The laser's sound, made on the spot: two detuned saws falling in pitch
+  // through a low-pass, with a quick wobble, quiet. No audio file.
+  let audio: AudioContext | undefined;
+  let impactTimer = 0;
+  const zap = (delay: number, length: number) => {
+    audio ??= new AudioContext();
+    const start = audio.currentTime + delay;
+    const end = start + length;
+    const volume = audio.createGain();
+    volume.gain.setValueAtTime(0, start);
+    volume.gain.linearRampToValueAtTime(0.05, start + 0.02);
+    volume.gain.setValueAtTime(0.05, end - 0.15);
+    volume.gain.linearRampToValueAtTime(0, end);
+    const filter = audio.createBiquadFilter();
+    filter.frequency.value = 2400;
+    filter.connect(volume).connect(audio.destination);
+    const wobble = audio.createOscillator();
+    const depth = audio.createGain();
+    wobble.frequency.value = 28;
+    depth.gain.value = 60;
+    wobble.connect(depth);
+    for (const detune of [-12, 12]) {
+      const saw = audio.createOscillator();
+      saw.type = "sawtooth";
+      saw.detune.value = detune;
+      saw.frequency.setValueAtTime(1400, start);
+      saw.frequency.exponentialRampToValueAtTime(220, end);
+      depth.connect(saw.frequency);
+      saw.connect(filter);
+      saw.start(start);
+      saw.stop(end);
+    }
+    wobble.start(start);
+    wobble.stop(end);
+  };
+
+  // Too angry: red eyes, then two beams rake down across the page from
+  // them, Cyclops-style, and fade before he sighs it out.
+  // Where each beam ends at a given angle, in the card's coordinates.
+  const beamEnds = (angle: number) =>
+    EYES.map((eyeX) => [
+      head.offsetLeft + x + eyeX + Math.cos((angle * Math.PI) / 180) * BEAM,
+      head.offsetTop + y + EYE_Y + Math.sin((angle * Math.PI) / 180) * BEAM,
+    ]);
+
+  // The beams land: one pale flash over everything, the page jolts and
+  // splits into a red and cyan ghost of itself, sparks burst where they
+  // hit, and scorch marks are left where the sweep ends, then fade.
+  const impact = () => {
+    for (const [bx, by] of beamEnds(172)) {
+      effect(
+        "head-impact",
+        `left:${bx - 20}px;top:${by - 20}px`,
+        [
+          { opacity: 1, transform: "scale(0.3)" },
+          { opacity: 0, transform: "scale(2.2)" },
+        ],
+        380,
+      );
+    }
+    for (const [bx, by] of beamEnds(150)) {
+      effect(
+        "head-scorch",
+        `left:${bx - 16}px;top:${by - 5}px`,
+        [{ opacity: 0 }, { opacity: 0.55, offset: 0.15 }, { opacity: 0 }],
+        1500,
+        400,
+      );
+    }
+    head.closest("main")?.animate(
+      [
+        {
+          translate: "-4px 2px",
+          filter:
+            "drop-shadow(4px 0 rgba(255, 40, 30, 0.45)) drop-shadow(-4px 0 rgba(0, 200, 255, 0.45))",
+        },
+        { translate: "3px -2px", offset: 0.25 },
+        { translate: "-2px 1px", offset: 0.5 },
+        { translate: "0 0", filter: "none" },
+      ],
+      { duration: 340, easing: "ease-out" },
+    );
+    const flash = document.createElement("div");
+    flash.className = "head-flash";
+    document.body.append(flash);
+    flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 160 }).finished.then(
+      () => flash.remove(),
+      () => flash.remove(),
+    );
+  };
+
+  const rage = () => {
+    feel("rage", ANNOYED, RAGE_MS, coolDown);
+    zap(0.3, 0.65);
+    window.clearTimeout(impactTimer);
+    impactTimer = window.setTimeout(impact, 460);
+    for (const eyeX of EYES) {
+      effect(
+        "head-laser",
+        `left:${head.offsetLeft + x + eyeX}px;top:${head.offsetTop + y + EYE_Y}px`,
+        [
+          { opacity: 1, transform: "rotate(175deg) scaleX(0)" },
+          { opacity: 1, transform: "rotate(172deg) scaleX(1)", offset: 0.25 },
+          { opacity: 1, transform: "rotate(155deg) scaleX(1)", offset: 0.8 },
+          { opacity: 0, transform: "rotate(150deg) scaleX(1)" },
+        ],
+        650,
+        300,
+      );
+    }
+  };
+
   const caught = () => {
     const was = level;
     level = was === 3 ? 0 : was + 1;
@@ -563,12 +683,13 @@ export function mountOwenHead(
       return caught();
     if (level) return;
     const mood = head.dataset.mood;
-    if (mood === "annoyed" || mood === "sigh") return;
+    if (mood === "annoyed" || mood === "rage" || mood === "sigh") return;
     const now = performance.now();
     clicks = [...clicks.filter((at) => now - at < CLICK_WINDOW_MS), now];
     if (clicks.length >= ANNOY_AFTER_CLICKS) {
       clicks = [];
-      feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
+      if (!reducedMotion.matches && Math.random() < RAGE_CHANCE) rage();
+      else feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
     } else if (clicks.length >= TEARY_AFTER_CLICKS) {
       feel("teary", TEARY, TEARY_MS, settle);
     } else {
@@ -656,7 +777,7 @@ export function mountOwenHead(
     (event) => {
       const mood = head.dataset.mood;
       const played = event.target instanceof Element && event.target.closest("[data-play]");
-      if (played && mood !== "annoyed" && mood !== "sigh")
+      if (played && mood !== "annoyed" && mood !== "rage" && mood !== "sigh")
         feel("shocked", SHOCKED, SHOCKED_MS, settle);
     },
     { signal },
@@ -670,6 +791,8 @@ export function mountOwenHead(
     window.clearTimeout(levelTimer);
     window.clearInterval(sparks);
     seen.disconnect();
+    window.clearTimeout(impactTimer);
+    void audio?.close();
   });
 
   // Show the head once the sheet has decoded, so it never appears half-loaded.
