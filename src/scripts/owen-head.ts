@@ -39,6 +39,7 @@ const RAGE_MS = 1300;
 // Where his eyes are in the annoyed frame, in px from the head's corner.
 const EYES = [37, 62];
 const EYE_Y = 48;
+const BEAM = 240;
 const SIGH_MS = 1000;
 const SHOCKED_MS = 1100;
 const DASH_MS = 320;
@@ -540,10 +541,102 @@ export function mountOwenHead(
     }
   };
 
+  // The laser's sound, made on the spot: two detuned saws falling in pitch
+  // through a low-pass, with a quick wobble, quiet. No audio file.
+  let audio: AudioContext | undefined;
+  let impactTimer = 0;
+  const zap = (delay: number, length: number) => {
+    audio ??= new AudioContext();
+    const start = audio.currentTime + delay;
+    const end = start + length;
+    const volume = audio.createGain();
+    volume.gain.setValueAtTime(0, start);
+    volume.gain.linearRampToValueAtTime(0.05, start + 0.02);
+    volume.gain.setValueAtTime(0.05, end - 0.15);
+    volume.gain.linearRampToValueAtTime(0, end);
+    const filter = audio.createBiquadFilter();
+    filter.frequency.value = 2400;
+    filter.connect(volume).connect(audio.destination);
+    const wobble = audio.createOscillator();
+    const depth = audio.createGain();
+    wobble.frequency.value = 28;
+    depth.gain.value = 60;
+    wobble.connect(depth);
+    for (const detune of [-12, 12]) {
+      const saw = audio.createOscillator();
+      saw.type = "sawtooth";
+      saw.detune.value = detune;
+      saw.frequency.setValueAtTime(1400, start);
+      saw.frequency.exponentialRampToValueAtTime(220, end);
+      depth.connect(saw.frequency);
+      saw.connect(filter);
+      saw.start(start);
+      saw.stop(end);
+    }
+    wobble.start(start);
+    wobble.stop(end);
+  };
+
   // Too angry: red eyes, then two beams rake down across the page from
   // them, Cyclops-style, and fade before he sighs it out.
+  // Where each beam ends at a given angle, in the card's coordinates.
+  const beamEnds = (angle: number) =>
+    EYES.map((eyeX) => [
+      head.offsetLeft + x + eyeX + Math.cos((angle * Math.PI) / 180) * BEAM,
+      head.offsetTop + y + EYE_Y + Math.sin((angle * Math.PI) / 180) * BEAM,
+    ]);
+
+  // The beams land: one pale flash over everything, the page jolts and
+  // splits into a red and cyan ghost of itself, sparks burst where they
+  // hit, and scorch marks are left where the sweep ends, then fade.
+  const impact = () => {
+    for (const [bx, by] of beamEnds(172)) {
+      effect(
+        "head-impact",
+        `left:${bx - 20}px;top:${by - 20}px`,
+        [
+          { opacity: 1, transform: "scale(0.3)" },
+          { opacity: 0, transform: "scale(2.2)" },
+        ],
+        380,
+      );
+    }
+    for (const [bx, by] of beamEnds(150)) {
+      effect(
+        "head-scorch",
+        `left:${bx - 16}px;top:${by - 5}px`,
+        [{ opacity: 0 }, { opacity: 0.55, offset: 0.15 }, { opacity: 0 }],
+        1500,
+        400,
+      );
+    }
+    head.closest("main")?.animate(
+      [
+        {
+          translate: "-4px 2px",
+          filter:
+            "drop-shadow(4px 0 rgba(255, 40, 30, 0.45)) drop-shadow(-4px 0 rgba(0, 200, 255, 0.45))",
+        },
+        { translate: "3px -2px", offset: 0.25 },
+        { translate: "-2px 1px", offset: 0.5 },
+        { translate: "0 0", filter: "none" },
+      ],
+      { duration: 340, easing: "ease-out" },
+    );
+    const flash = document.createElement("div");
+    flash.className = "head-flash";
+    document.body.append(flash);
+    flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 160 }).finished.then(
+      () => flash.remove(),
+      () => flash.remove(),
+    );
+  };
+
   const rage = () => {
     feel("rage", ANNOYED, RAGE_MS, coolDown);
+    zap(0.3, 0.65);
+    window.clearTimeout(impactTimer);
+    impactTimer = window.setTimeout(impact, 460);
     for (const eyeX of EYES) {
       effect(
         "head-laser",
@@ -698,6 +791,8 @@ export function mountOwenHead(
     window.clearTimeout(levelTimer);
     window.clearInterval(sparks);
     seen.disconnect();
+    window.clearTimeout(impactTimer);
+    void audio?.close();
   });
 
   // Show the head once the sheet has decoded, so it never appears half-loaded.

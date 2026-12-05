@@ -2152,6 +2152,41 @@ td {
   transform-origin: 0 50%;
 }
 
+.head-impact,
+.head-scorch {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.head-impact {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 15%, #ff6b3d 35%, rgba(255, 40, 30, 0) 70%);
+}
+
+.head-scorch {
+  width: 32px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(40, 20, 10, 0.9),
+    rgba(255, 90, 30, 0.5) 60%,
+    transparent
+  );
+  filter: blur(1px);
+}
+
+.head-flash {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: #fff3ee;
+  pointer-events: none;
+}
+
 /* Level 3: a silver-blue flame with a violet edge, white sparks rising,
    pale blue afterimages, and every step he takes is a short glide. */
 .owen-head[data-mode="ultra"] {
