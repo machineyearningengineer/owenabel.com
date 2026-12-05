@@ -2139,36 +2139,73 @@ td {
   opacity: 1;
 }
 
-.head-laser {
-  position: absolute;
-  z-index: 3;
-  width: 240px;
-  height: 3px;
-  margin-top: -1.5px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #fff, #ff3b2f 15%, rgba(255, 59, 47, 0));
-  box-shadow: 0 0 6px rgba(255, 40, 30, 0.7);
+/* The rage film's layers, over the whole page. Fixed ones follow the
+   viewport; the scorch trail and its smoke sit in the document. */
+.head-fx {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
   pointer-events: none;
+}
+
+.head-vignette {
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--x) var(--y),
+    rgba(255, 60, 40, 0.08) 0 60px,
+    rgba(25, 4, 4, 0.18) 220px,
+    rgba(10, 2, 2, 0.55) 100%
+  );
+}
+
+.head-flare {
+  width: 70vw;
+  height: 2px;
+  margin: -1px 0 0 -35vw;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 70, 50, 0.85) 35%,
+    #fff 50%,
+    rgba(255, 70, 50, 0.85) 65%,
+    transparent
+  );
+  box-shadow: 0 0 10px rgba(255, 50, 30, 0.8);
+}
+
+.head-laser {
+  z-index: 42;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, #ff3b2f 12%, #ff5a3d 88%, #fff);
+  box-shadow:
+    0 0 6px rgba(255, 40, 30, 0.9),
+    0 0 18px rgba(255, 40, 30, 0.5);
   transform-origin: 0 50%;
 }
 
-.head-impact,
-.head-scorch {
-  position: absolute;
-  z-index: 3;
-  pointer-events: none;
-}
-
+.head-hit,
 .head-impact {
+  z-index: 42;
   width: 40px;
   height: 40px;
+  margin: -20px 0 0 -20px;
   border-radius: 50%;
   background: radial-gradient(circle, #fff 0 15%, #ff6b3d 35%, rgba(255, 40, 30, 0) 70%);
 }
 
+.head-scorch,
+.head-smoke {
+  position: absolute;
+  z-index: 41;
+}
+
 .head-scorch {
-  width: 32px;
-  height: 10px;
+  width: 26px;
+  height: 9px;
+  margin: -4.5px 0 0 -13px;
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
@@ -2179,12 +2216,25 @@ td {
   filter: blur(1px);
 }
 
+.head-smoke {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: rgba(110, 100, 100, 0.45);
+  filter: blur(4px);
+}
+
 .head-flash {
-  position: fixed;
   z-index: 50;
   inset: 0;
   background: #fff3ee;
-  pointer-events: none;
+}
+
+/* The impact frame: one beat with every colour on the page inverted. */
+.head-invert {
+  background: #fff;
+  mix-blend-mode: difference;
 }
 
 /* Level 3: a silver-blue flame with a violet edge, white sparks rising,
