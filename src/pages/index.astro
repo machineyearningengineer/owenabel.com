@@ -3,10 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Cite from "../components/Cite.astro";
 import KoiPond from "../components/KoiPond.astro";
 import HeadIntro from "../components/HeadIntro.astro";
-import { getFeaturedWork } from "../data/work";
 
-const featuredWork = getFeaturedWork();
-const exhibitMarks = ["A", "B", "C", "D"];
 const built = new Date();
 const builtLabel = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -144,46 +141,6 @@ const londonTime = new Intl.DateTimeFormat("en-GB", {
       </aside>
       </div>
     </div>
-  </section>
-
-  <section class="home-continuation" id="selected-work" aria-labelledby="selected-work-heading">
-    <div class="section-header">
-      <h2 id="selected-work-heading">Work</h2>
-      <p>The problem, what I built, and what happened.</p>
-    </div>
-
-    <div class="work-list home-work-list">
-      {
-        featuredWork.map((item, index) => (
-          <article class="work-item home-work-item">
-            <span>{item.year}</span>
-            <div>
-              <h3>
-                <a href={item.href}>{item.name}</a>
-              </h3>
-              <p>{item.detail}</p>
-            </div>
-            <span class="work-role">{item.role}</span>
-            <a class="exhibit" href={item.href} tabindex="-1" aria-hidden="true">
-              <img
-                src={item.exhibit.src}
-                alt=""
-                width="960"
-                height="600"
-                loading="lazy"
-                decoding="async"
-                style={`view-transition-name: exhibit-${item.href.split("/").pop()}`}
-              />
-              <span>Exh. {exhibitMarks[index]}</span>
-            </a>
-          </article>
-        ))
-      }
-    </div>
-
-    <p class="continuation-link">
-      <a href="/work">View the full work ledger</a>
-    </p>
   </section>
 </BaseLayout>
 

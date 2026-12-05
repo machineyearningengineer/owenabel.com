@@ -18,14 +18,6 @@ export type CaseStudy = {
 export type WorkItem = {
   year: string;
   name: string;
-  featuredName?: string;
-  href: string;
-  /** Homepage line. */
-  detail: string;
-  featuredDetail?: string;
-  role: string;
-  stack: string;
-  exhibit: { src: string; alt: string };
   caseNotes: CaseStudy[];
 };
 
@@ -33,11 +25,6 @@ export const work: WorkItem[] = [
   {
     year: "2025–26",
     name: "Fête Finder",
-    href: "https://fete.outofofficecollective.co.uk",
-    detail:
-      "Search, maps, and saved routes that help people turn the Fête de la Musique programme into a night out.",
-    featuredDetail:
-      "Event discovery and route planning: about 10,900 unique visitors and 2,601 sign-ups in June 2026.",
     caseNotes: [
       {
         label: "Fête Finder",
@@ -60,21 +47,10 @@ export const work: WorkItem[] = [
         },
       },
     ],
-    role: "Product Engineer",
-    stack: "Next.js · MapLibre · Postgres",
-    exhibit: {
-      src: "/exhibits/fete-recap.webp",
-      alt: "Fête Finder 2026 recap page: a paper map of Paris with the route of the night",
-    },
   },
   {
     year: "2025–26",
     name: "Milk & Henny",
-    featuredDetail:
-      "An events platform that brings ticketing, multiplayer games, and photo sharing together for organisers and guests.",
-    href: "https://milkandhenny.com",
-    detail:
-      "An events platform for ticketing, check-in, multiplayer games, and photo sharing, with tools for both guests and event staff.",
     caseNotes: [
       {
         label: "Milk & Henny",
@@ -94,21 +70,10 @@ export const work: WorkItem[] = [
         },
       },
     ],
-    role: "Founder & Host",
-    stack: "TanStack Start · Effect · Postgres · Redis",
-    exhibit: {
-      src: "/exhibits/milk-pitch.webp",
-      alt: "Milk & Henny Pitch Night event page with a ticket button",
-    },
   },
   {
     year: "2026",
     name: "Receipts",
-    href: "https://receipts.beauty",
-    detail:
-      "A beauty discovery platform helping people judge providers using reviews, images, and the source of each claim.",
-    featuredDetail:
-      "A beauty discovery platform combining portfolios, reviews, and visual search to help people find a provider.",
     caseNotes: [
       {
         label: "Receipts",
@@ -128,22 +93,10 @@ export const work: WorkItem[] = [
         },
       },
     ],
-    role: "Lead Engineer",
-    stack: "Go · ConnectRPC · Postgres · visual search",
-    exhibit: {
-      src: "/exhibits/receipts-feed.webp",
-      alt: "Receipts discovery feed: a mosaic of beauty work with search by photo",
-    },
   },
   {
     year: "2024–26",
     name: "Jisc",
-    featuredName: "Open Policy Finder at Jisc",
-    href: "https://www.jisc.ac.uk",
-    detail:
-      "Search and data quality for Open Policy Finder, alongside publishing tools and AWS migration work for the main Jisc website.",
-    featuredDetail:
-      "Helping researchers find publishing policies, and content teams keep the guidance up to date.",
     caseNotes: [
       {
         label: "Open Policy Finder",
@@ -183,12 +136,6 @@ export const work: WorkItem[] = [
         },
       },
     ],
-    role: "Senior Software Developer",
-    stack: "PostgreSQL search · Next.js · AWS Fargate · Terraform",
-    exhibit: {
-      src: "/exhibits/opf-home.webp",
-      alt: "Open Policy Finder home page with journal and publisher search",
-    },
   },
 ];
 
@@ -203,17 +150,6 @@ export const exhibitMark = (href: string) =>
         caseStudies.findIndex((note) => note.href === href),
       ),
   );
-
-export const getFeaturedWork = () =>
-  work.map((item) => ({
-    year: item.year,
-    name: item.featuredName ?? item.name,
-    href: item.caseNotes[0]?.href ?? item.href,
-    detail: item.featuredDetail ?? item.detail,
-    role: item.role,
-    stack: item.stack,
-    exhibit: item.exhibit,
-  }));
 
 /**
  * Old case-study URLs and where they live now; the build turns this into 301s

@@ -48,7 +48,7 @@ Rules that keep this working:
   `data-play-source` takes it over; the player marks matching triggers with
   `data-playing`.
 - Named view transitions: the site header, brand and nav stay put, the
-  player keeps its place, and each homepage exhibit morphs into its case
+  player keeps its place, and each Work page exhibit morphs into its case
   study's screenshot (`exhibit-<slug>`).
 
 ### Same-Page Links
