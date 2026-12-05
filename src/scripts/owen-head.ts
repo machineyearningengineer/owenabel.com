@@ -93,6 +93,8 @@ export function mountOwenHead(
   let moodTimer = 0;
   let busy = false;
   let clicks: number[] = [];
+  // The first time he loses it on a page, it's always the lasers.
+  let lasered = false;
 
   const show = (next: number) => {
     if (next === frame) return;
@@ -629,9 +631,10 @@ export function mountOwenHead(
     return EYES.map((eyeX) => [box.left + eyeX * k, box.top + EYE_Y * k]);
   };
 
-  const rage = () => {
+  const rage = (then = coolDown) => {
+    lasered = true;
     rageTimers.length = 0;
-    feel("rage", ANNOYED, RAGE_MS, coolDown);
+    feel("rage", ANNOYED, RAGE_MS, then);
     koi("panic", 1.2);
     const main = head.closest("main");
     const [[ex, ey]] = eyesAt();
@@ -843,11 +846,14 @@ export function mountOwenHead(
     mode();
     dropAura();
     say(LEVELS[was - 1]?.caught ?? "", 2200);
-    feel("wince", WINCE, 900, () => {
+    const home = () => {
       settle();
       if (x || y) dash(0, 700);
       if (level) levelTimer = window.setTimeout(invite, 2600);
-    });
+    };
+    // Beating the last level: he takes it badly, and the lasers are the finale.
+    if (was === 3) feel("wince", WINCE, 900, () => rage(() => feel("sigh", SIGH, SIGH_MS, home)));
+    else feel("wince", WINCE, 900, home);
   };
 
   const poke = (event: MouseEvent) => {
@@ -865,7 +871,7 @@ export function mountOwenHead(
     clicks = [...clicks.filter((at) => now - at < CLICK_WINDOW_MS), now];
     if (clicks.length >= ANNOY_AFTER_CLICKS) {
       clicks = [];
-      if (!reducedMotion.matches && Math.random() < RAGE_CHANCE) rage();
+      if (!reducedMotion.matches && (!lasered || Math.random() < RAGE_CHANCE)) rage();
       else {
         feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
         koi("panic", 0.8);
