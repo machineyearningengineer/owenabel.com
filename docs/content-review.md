@@ -45,14 +45,12 @@ the revised table descriptions. Everything below is a recommendation or draft, n
 
 ## Project order
 
-Recommend **Fête Finder → Milk & Henny → Jisc → Receipts** for the full work index, with the first
-three featured on the homepage. This presents audience scale, personal initiative and hosting, and
+Recommend **Fête Finder → Milk & Henny → Jisc → Receipts** for the Work page. This presents audience scale, personal initiative and hosting, and
 professional team experience before the deeper Receipts architecture story. For an explicitly
 backend-focused application, Receipts could move up.
 
-The current `getFeaturedWork()` takes the first three entries in `src/data/work.ts`, so Milk & Henny
-is excluded. When changing the order, make its leading case study the events story rather than media.
-No new filtering or data abstraction is necessary for four projects.
+The homepage no longer lists projects; its table links into each story, and the Work page follows
+the order in `src/data/work.ts`.
 
 ## Milk & Henny: the largest change
 
