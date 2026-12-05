@@ -6,7 +6,9 @@
  * With no cursor (or a still one) it glances around on its own. On touch
  * screens it looks toward where you touch and glances the way you scroll.
  * Clicks escalate within a few seconds: wince, then teary, then annoyed with
- * a cartoon vein, then a sigh, and back to normal. Playing the voice line
+ * a cartoon vein, then a sigh, and back to normal. Sometimes that's too
+ * much: his eyes go red and he fires two short laser beams before he sighs
+ * it out. Playing the voice line
  * (any [data-play]) gets a shocked double-take.
  *
  * With `dare` (the homepage) it's a game in three levels, saved between
@@ -32,6 +34,11 @@ const TEARY_AFTER_CLICKS = 3;
 const ANNOY_AFTER_CLICKS = 5;
 const CLICK_WINDOW_MS = 4000;
 const ANNOYED_MS = 1800;
+const RAGE_CHANCE = 0.4;
+const RAGE_MS = 1300;
+// Where his eyes are in the annoyed frame, in px from the head's corner.
+const EYES = [37, 62];
+const EYE_Y = 48;
 const SIGH_MS = 1000;
 const SHOCKED_MS = 1100;
 const DASH_MS = 320;
@@ -144,6 +151,9 @@ export function mountOwenHead(
   let homeTimer = 0;
   let levelTimer = 0;
   let aura: HTMLElement | undefined;
+  const eyes = document.createElement("span");
+  eyes.className = "head-eyes";
+  head.append(eyes);
   if (dare && bubble && !reducedMotion.matches) {
     let saved: string | null = null;
     try {
@@ -156,9 +166,6 @@ export function mountOwenHead(
     const wonAt = Number(saved?.startsWith("won:") ? saved.slice(4) : NaN);
     if (Date.now() - wonAt < WON_FOR_MS) level = 0;
     else level = Math.min(3, Math.max(1, Number(saved) || 1));
-    const eyes = document.createElement("span");
-    eyes.className = "head-eyes";
-    head.append(eyes);
   }
   const mode = (state?: string) => {
     if (state) head.dataset.mode = state;
@@ -533,6 +540,26 @@ export function mountOwenHead(
     }
   };
 
+  // Too angry: red eyes, then two beams rake down across the page from
+  // them, Cyclops-style, and fade before he sighs it out.
+  const rage = () => {
+    feel("rage", ANNOYED, RAGE_MS, coolDown);
+    for (const eyeX of EYES) {
+      effect(
+        "head-laser",
+        `left:${head.offsetLeft + x + eyeX}px;top:${head.offsetTop + y + EYE_Y}px`,
+        [
+          { opacity: 1, transform: "rotate(175deg) scaleX(0)" },
+          { opacity: 1, transform: "rotate(172deg) scaleX(1)", offset: 0.25 },
+          { opacity: 1, transform: "rotate(155deg) scaleX(1)", offset: 0.8 },
+          { opacity: 0, transform: "rotate(150deg) scaleX(1)" },
+        ],
+        650,
+        300,
+      );
+    }
+  };
+
   const caught = () => {
     const was = level;
     level = was === 3 ? 0 : was + 1;
@@ -563,12 +590,13 @@ export function mountOwenHead(
       return caught();
     if (level) return;
     const mood = head.dataset.mood;
-    if (mood === "annoyed" || mood === "sigh") return;
+    if (mood === "annoyed" || mood === "rage" || mood === "sigh") return;
     const now = performance.now();
     clicks = [...clicks.filter((at) => now - at < CLICK_WINDOW_MS), now];
     if (clicks.length >= ANNOY_AFTER_CLICKS) {
       clicks = [];
-      feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
+      if (!reducedMotion.matches && Math.random() < RAGE_CHANCE) rage();
+      else feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
     } else if (clicks.length >= TEARY_AFTER_CLICKS) {
       feel("teary", TEARY, TEARY_MS, settle);
     } else {
@@ -656,7 +684,7 @@ export function mountOwenHead(
     (event) => {
       const mood = head.dataset.mood;
       const played = event.target instanceof Element && event.target.closest("[data-play]");
-      if (played && mood !== "annoyed" && mood !== "sigh")
+      if (played && mood !== "annoyed" && mood !== "rage" && mood !== "sigh")
         feel("shocked", SHOCKED, SHOCKED_MS, settle);
     },
     { signal },
