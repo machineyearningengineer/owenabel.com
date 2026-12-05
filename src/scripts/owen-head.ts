@@ -35,11 +35,13 @@ const ANNOY_AFTER_CLICKS = 5;
 const CLICK_WINDOW_MS = 4000;
 const ANNOYED_MS = 1800;
 const RAGE_CHANCE = 0.4;
-const RAGE_MS = 1300;
+// Rage: charging, then firing, in ms; then the aftermath while he sighs.
+const CHARGE = 900;
+const FIRE = 1800;
+const RAGE_MS = CHARGE + FIRE + 500;
 // Where his eyes are in the annoyed frame, in px from the head's corner.
 const EYES = [37, 62];
 const EYE_Y = 48;
-const BEAM = 240;
 const SIGH_MS = 1000;
 const SHOCKED_MS = 1100;
 const DASH_MS = 320;
@@ -201,9 +203,15 @@ export function mountOwenHead(
     say(lines[Math.floor(Math.random() * lines.length)] ?? "", ms);
   };
 
-  // Effects live on the card beside the head and remove themselves.
-  const effect = (className: string, css: string, keyframes: Keyframe[], ms: number, delay = 0) => {
-    const card = head.offsetParent;
+  // Effects live on the card beside the head (or on the page) and remove themselves.
+  const effect = (
+    className: string,
+    css: string,
+    keyframes: Keyframe[],
+    ms: number,
+    delay = 0,
+    card = head.offsetParent,
+  ) => {
     if (!card) return;
     const el = document.createElement("span");
     el.className = className;
@@ -541,29 +549,51 @@ export function mountOwenHead(
     }
   };
 
-  // The laser's sound, made on the spot: two detuned saws falling in pitch
-  // through a low-pass, with a quick wobble, quiet. No audio file.
+  // The laser, made on the spot: no audio files. A rising hum while he
+  // charges, two detuned saws through a low-pass with a wobble while he
+  // fires, and a low thump when it lands.
   let audio: AudioContext | undefined;
-  let impactTimer = 0;
-  const zap = (delay: number, length: number) => {
+  const sound = (delay: number, length: number, peak: number) => {
     audio ??= new AudioContext();
     const start = audio.currentTime + delay;
     const end = start + length;
     const volume = audio.createGain();
     volume.gain.setValueAtTime(0, start);
-    volume.gain.linearRampToValueAtTime(0.05, start + 0.02);
-    volume.gain.setValueAtTime(0.05, end - 0.15);
+    volume.gain.linearRampToValueAtTime(peak, start + Math.min(0.03, length / 4));
+    volume.gain.setValueAtTime(peak, Math.max(start, end - 0.15));
     volume.gain.linearRampToValueAtTime(0, end);
-    const filter = audio.createBiquadFilter();
+    volume.connect(audio.destination);
+    return { context: audio, start, end, volume };
+  };
+  const tone = (
+    type: OscillatorType,
+    from: number,
+    to: number,
+    delay: number,
+    length: number,
+    peak: number,
+  ) => {
+    const { context, start, end, volume } = sound(delay, length, peak);
+    const osc = context.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(to, end);
+    osc.connect(volume);
+    osc.start(start);
+    osc.stop(end);
+  };
+  const zap = (delay: number, length: number) => {
+    const { context, start, end, volume } = sound(delay, length, 0.05);
+    const filter = context.createBiquadFilter();
     filter.frequency.value = 2400;
-    filter.connect(volume).connect(audio.destination);
-    const wobble = audio.createOscillator();
-    const depth = audio.createGain();
+    filter.connect(volume);
+    const wobble = context.createOscillator();
+    const depth = context.createGain();
     wobble.frequency.value = 28;
     depth.gain.value = 60;
     wobble.connect(depth);
     for (const detune of [-12, 12]) {
-      const saw = audio.createOscillator();
+      const saw = context.createOscillator();
       saw.type = "sawtooth";
       saw.detune.value = detune;
       saw.frequency.setValueAtTime(1400, start);
@@ -577,80 +607,218 @@ export function mountOwenHead(
     wobble.stop(end);
   };
 
-  // Too angry: red eyes, then two beams rake down across the page from
-  // them, Cyclops-style, and fade before he sighs it out.
-  // Where each beam ends at a given angle, in the card's coordinates.
-  const beamEnds = (angle: number) =>
-    EYES.map((eyeX) => [
-      head.offsetLeft + x + eyeX + Math.cos((angle * Math.PI) / 180) * BEAM,
-      head.offsetTop + y + EYE_Y + Math.sin((angle * Math.PI) / 180) * BEAM,
-    ]);
-
-  // The beams land: one pale flash over everything, the page jolts and
-  // splits into a red and cyan ghost of itself, sparks burst where they
-  // hit, and scorch marks are left where the sweep ends, then fade.
-  const impact = () => {
-    for (const [bx, by] of beamEnds(172)) {
-      effect(
-        "head-impact",
-        `left:${bx - 20}px;top:${by - 20}px`,
-        [
-          { opacity: 1, transform: "scale(0.3)" },
-          { opacity: 0, transform: "scale(2.2)" },
-        ],
-        380,
-      );
-    }
-    for (const [bx, by] of beamEnds(150)) {
-      effect(
-        "head-scorch",
-        `left:${bx - 16}px;top:${by - 5}px`,
-        [{ opacity: 0 }, { opacity: 0.55, offset: 0.15 }, { opacity: 0 }],
-        1500,
-        400,
-      );
-    }
-    head.closest("main")?.animate(
-      [
-        {
-          translate: "-4px 2px",
-          filter:
-            "drop-shadow(4px 0 rgba(255, 40, 30, 0.45)) drop-shadow(-4px 0 rgba(0, 200, 255, 0.45))",
-        },
-        { translate: "3px -2px", offset: 0.25 },
-        { translate: "-2px 1px", offset: 0.5 },
-        { translate: "0 0", filter: "none" },
-      ],
-      { duration: 340, easing: "ease-out" },
-    );
-    const flash = document.createElement("div");
-    flash.className = "head-flash";
-    document.body.append(flash);
-    flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 160 }).finished.then(
-      () => flash.remove(),
-      () => flash.remove(),
-    );
+  // Too angry, a short film in four parts. He charges: the page dims
+  // around him, he trembles and leans in, and a flare crosses his eyes.
+  // He fires: two beams rake across the table, scorching a trail, and
+  // each row they cross ghosts and jolts. It lands: one inverted frame,
+  // a white flash, a jolt with a red and cyan split. Then smoke rises from
+  // the trail, the light comes back, and he sighs it out.
+  const rageTimers: number[] = [];
+  let rageFrame = 0;
+  const later = (ms: number, run: () => void) => rageTimers.push(window.setTimeout(run, ms));
+  // Effects over the whole page; `page` ones sit in the document so they
+  // stay put if it scrolls.
+  const overlay = (className: string, css: string, keyframes: Keyframe[], ms: number, delay = 0) =>
+    effect(`head-fx ${className}`, css, keyframes, ms, delay, document.body);
+  const eyesAt = () => {
+    const box = head.getBoundingClientRect();
+    const k = box.width / head.offsetWidth;
+    return EYES.map((eyeX) => [box.left + eyeX * k, box.top + EYE_Y * k]);
   };
 
   const rage = () => {
+    rageTimers.length = 0;
     feel("rage", ANNOYED, RAGE_MS, coolDown);
-    zap(0.3, 0.65);
-    window.clearTimeout(impactTimer);
-    impactTimer = window.setTimeout(impact, 460);
-    for (const eyeX of EYES) {
-      effect(
-        "head-laser",
-        `left:${head.offsetLeft + x + eyeX}px;top:${head.offsetTop + y + EYE_Y}px`,
-        [
-          { opacity: 1, transform: "rotate(175deg) scaleX(0)" },
-          { opacity: 1, transform: "rotate(172deg) scaleX(1)", offset: 0.25 },
-          { opacity: 1, transform: "rotate(155deg) scaleX(1)", offset: 0.8 },
-          { opacity: 0, transform: "rotate(150deg) scaleX(1)" },
-        ],
-        650,
-        300,
+    const main = head.closest("main");
+    const [[ex, ey]] = eyesAt();
+    overlay(
+      "head-vignette",
+      `--x:${ex + 12}px;--y:${ey}px`,
+      [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+      CHARGE + FIRE + 1400,
+    );
+    head.animate(
+      [
+        { scale: 1, rotate: "0deg" },
+        { rotate: "-2deg", offset: 0.1 },
+        { rotate: "2deg", offset: 0.16 },
+        { rotate: "-2deg", offset: 0.22 },
+        { scale: 1.14, rotate: "0deg", offset: CHARGE / (CHARGE + FIRE) },
+        { scale: 1.14, offset: 0.97 },
+        { scale: 1 },
+      ],
+      { duration: CHARGE + FIRE, easing: "ease-out" },
+    );
+    tone("sine", 110, 640, 0, CHARGE / 1000, 0.035);
+
+    later(CHARGE - 120, () => {
+      for (const [fx, fy] of eyesAt())
+        overlay(
+          "head-flare",
+          `left:${fx}px;top:${fy}px`,
+          [
+            { opacity: 0, transform: "scaleX(0)" },
+            { opacity: 1, transform: "scaleX(1)", offset: 0.3 },
+            { opacity: 0, transform: "scaleX(1.4)" },
+          ],
+          420,
+        );
+    });
+
+    later(CHARGE, () => {
+      zap(0, FIRE / 1000);
+      main?.animate(
+        Array.from({ length: 12 }, (_, i) => ({
+          translate:
+            i % 11
+              ? `${Math.round(Math.random() * 4 - 2)}px ${Math.round(Math.random() * 3 - 1.5)}px`
+              : "0 0",
+        })),
+        { duration: FIRE },
       );
-    }
+
+      // The path: an S across the table, or down and left when it's off screen.
+      const table = document.querySelector(".hero .ledger")?.getBoundingClientRect();
+      const [[sx, sy]] = eyesAt();
+      const onScreen = table && table.bottom > 60 && table.top < innerHeight - 60;
+      const top = onScreen ? Math.max(table.top + 14, 20) : sy + 40;
+      const bottom = onScreen ? Math.min(table.bottom - 14, innerHeight - 20) : sy + 200;
+      const left = onScreen ? table.left + table.width * 0.12 : sx - 230;
+      const width = onScreen ? Math.min(table.width * 0.6, 520) : 140;
+      const path = (t: number) => [
+        left + width * (t + 0.35 * Math.sin(t * Math.PI * 2)),
+        top + (bottom - top) * t,
+      ];
+
+      const rows = [...document.querySelectorAll<HTMLElement>(".hero .ledger tr")];
+      const hit = new Set<HTMLElement>();
+      const beams = EYES.map(() => {
+        const beam = document.createElement("span");
+        beam.className = "head-fx head-laser";
+        document.body.append(beam);
+        return beam;
+      });
+      const spark = document.createElement("span");
+      spark.className = "head-fx head-hit";
+      document.body.append(spark);
+      const trail: number[][] = [];
+      const started = performance.now();
+      let scorchedAt = 0;
+
+      const frame = (now: number) => {
+        const t = Math.min(1, (now - started) / FIRE);
+        const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+        const [tx, ty] = path(eased);
+        const reach = Math.min(1, (now - started) / 140);
+        eyesAt().forEach(([bx, by], i) => {
+          const dx = tx + (i ? 10 : -10) - bx;
+          const dy = ty - by;
+          beams[i].style.width = `${Math.hypot(dx, dy) * reach}px`;
+          beams[i].style.transform =
+            `translate(${bx}px, ${by}px) rotate(${Math.atan2(dy, dx)}rad) scaleY(${0.7 + Math.random() * 0.7})`;
+        });
+        spark.style.transform = `translate(${tx}px, ${ty}px) scale(${reach * (0.8 + Math.random() * 0.5)})`;
+        if (reach === 1 && now - scorchedAt > 34) {
+          scorchedAt = now;
+          trail.push([tx + scrollX, ty + scrollY]);
+          overlay(
+            "head-scorch",
+            `left:${tx + scrollX}px;top:${ty + scrollY}px;rotate:${Math.random() * 60 - 30}deg`,
+            [
+              { opacity: 0 },
+              { opacity: 0.7, offset: 0.05 },
+              { opacity: 0.5, offset: 0.6 },
+              { opacity: 0 },
+            ],
+            FIRE + 2200 - (now - started),
+          );
+        }
+        for (const row of rows) {
+          const box = row.getBoundingClientRect();
+          if (hit.has(row) || ty < box.top || ty > box.bottom) continue;
+          hit.add(row);
+          row.animate(
+            [
+              {
+                opacity: 0.35,
+                translate: "-5px 0",
+                filter:
+                  "drop-shadow(3px 0 rgba(255, 40, 30, 0.6)) drop-shadow(-3px 0 rgba(0, 200, 255, 0.6))",
+              },
+              { translate: "4px 0", offset: 0.2 },
+              { opacity: 0.7, translate: "-2px 0", offset: 0.45 },
+              { opacity: 1, translate: "0 0", filter: "none" },
+            ],
+            { duration: 520, easing: "ease-out" },
+          );
+        }
+        if (t < 1) {
+          rageFrame = requestAnimationFrame(frame);
+          return;
+        }
+        for (const el of [...beams, spark])
+          el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }).finished.then(
+            () => el.remove(),
+            () => el.remove(),
+          );
+        land(tx, ty, trail);
+      };
+      rageFrame = requestAnimationFrame(frame);
+    });
+  };
+
+  // The impact frame, then the aftermath.
+  const land = (tx: number, ty: number, trail: number[][]) => {
+    tone("sine", 130, 38, 0, 0.45, 0.12);
+    overlay(
+      "head-flash head-invert",
+      "",
+      [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+      90,
+    );
+    overlay("head-flash", "", [{ opacity: 0.5 }, { opacity: 0 }], 260, 80);
+    for (const [size, delay] of [
+      [1, 0],
+      [1.8, 60],
+    ])
+      overlay(
+        "head-impact",
+        `left:${tx}px;top:${ty}px`,
+        [
+          { opacity: 1, transform: "scale(0.3)" },
+          { opacity: 0, transform: `scale(${2.6 * size})` },
+        ],
+        480,
+        delay,
+      );
+    head.closest("main")?.animate(
+      [
+        {
+          translate: "-6px 3px",
+          filter:
+            "drop-shadow(5px 0 rgba(255, 40, 30, 0.5)) drop-shadow(-5px 0 rgba(0, 200, 255, 0.5))",
+        },
+        { translate: "5px -3px", offset: 0.2 },
+        { translate: "-3px 2px", offset: 0.45 },
+        { translate: "1px 0", offset: 0.7 },
+        { translate: "0 0", filter: "none" },
+      ],
+      { duration: 460, easing: "ease-out" },
+    );
+    trail.forEach(([px, py], i) => {
+      if (i % 3) return;
+      overlay(
+        "head-smoke",
+        `left:${px}px;top:${py}px`,
+        [
+          { opacity: 0, transform: "translate(0, 0) scale(0.6)" },
+          { opacity: 0.5, offset: 0.2 },
+          { opacity: 0, transform: `translate(${Math.random() * 16 - 8}px, -48px) scale(2.4)` },
+        ],
+        1600,
+        200 + i * 12,
+      );
+    });
   };
 
   const caught = () => {
@@ -791,7 +959,9 @@ export function mountOwenHead(
     window.clearTimeout(levelTimer);
     window.clearInterval(sparks);
     seen.disconnect();
-    window.clearTimeout(impactTimer);
+    for (const timer of rageTimers) window.clearTimeout(timer);
+    cancelAnimationFrame(rageFrame);
+    for (const el of document.querySelectorAll(".head-fx")) el.remove();
     void audio?.close();
   });
 
