@@ -47,9 +47,13 @@ Rules that keep this working:
   visit. Any element with `data-play`, `data-play-title` and
   `data-play-source` takes it over; the player marks matching triggers with
   `data-playing`.
+- Each new page rises into place under the header and the old one lifts
+  away; going back runs it the other way (`::view-transition-*(root)` and
+  Astro's `data-astro-transition` direction, in global.css).
 - Named view transitions: the site header, brand and nav stay put, the
-  player keeps its place, and each Work page exhibit morphs into its case
-  study's screenshot (`exhibit-<slug>`).
+  player keeps its place, each Work page exhibit morphs into its case
+  study's screenshot (`exhibit-<slug>`), and each Lab poster into its
+  page's plate (`lab-<slug>`).
 
 ### Same-Page Links
 

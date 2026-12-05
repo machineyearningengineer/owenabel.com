@@ -39,7 +39,15 @@ import { clipMedia } from "../data/media";
               </ul>
             </div>
             <span class="exhibit work-entry-exhibit" aria-hidden="true">
-              <img src={clipMedia(`lab/${entry.slug}`).poster.url} alt="" width="960" height="600" loading="lazy" decoding="async" />
+              <img
+                src={clipMedia(`lab/${entry.slug}`).poster.url}
+                alt=""
+                width="960"
+                height="600"
+                loading="lazy"
+                decoding="async"
+                style={`view-transition-name: lab-${entry.slug}`}
+              />
               <span>{labNumber(entry)}</span>
             </span>
           </a>

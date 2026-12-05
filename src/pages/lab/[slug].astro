@@ -72,7 +72,7 @@ const columns = [
       </dl>
 
       <figure class="plate lab-plate">
-        <div class="plate-frame">
+        <div class="plate-frame" style={`view-transition-name: lab-${entry.slug}`}>
           {
             entry.open && !entry.open.href.startsWith("#") && (
               <a class="plate-bar" href={entry.open.href}>
