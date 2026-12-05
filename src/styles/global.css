@@ -2454,6 +2454,15 @@ html[data-intro="play"] body {
   filter: drop-shadow(0 10px 14px var(--shadow));
 }
 
+/* The glowing eyes are drawn for the 96px head; this one is 1.5 times that. */
+.not-found-head .head-eyes {
+  inset: 0 auto auto 0;
+  width: 96px;
+  height: 104px;
+  transform: scale(1.5);
+  transform-origin: 0 0;
+}
+
 /* ---- Story pages: a reading view in the ledger style ---- */
 /* Hero: title and hook beside a compact ledger, the stack as tags, then the
    exhibit mounted as a plate. */
