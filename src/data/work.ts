@@ -23,6 +23,29 @@ export type WorkItem = {
 
 export const work: WorkItem[] = [
   {
+    year: "2026",
+    name: "Receipts",
+    caseNotes: [
+      {
+        label: "Receipts",
+        href: "/work/receipts",
+        summary:
+          "Show Receipts a hairstyle, keep the details you care about, like the cornrows or the colour, and it finds stylists whose real work matches. Every result says why it appeared.",
+        role: "Lead engineer",
+        years: "2026",
+        team: { label: "Team", value: "Me, leading coding agents" },
+        stage: "Preview access",
+        stack: ["Go", "ConnectRPC", "Postgres", "pgvector", "Voyage"],
+        fact: "100+ beta users; 2,091 eval cases built with providers and customers",
+        live: { label: "receipts.beauty", href: "https://receipts.beauty" },
+        exhibit: {
+          src: "/exhibits/receipts-photo-search.webp",
+          caption: "Searching with a photo: pick a look, then see who has done that work.",
+        },
+      },
+    ],
+  },
+  {
     year: "2025–26",
     name: "Fête Finder",
     caseNotes: [
@@ -67,29 +90,6 @@ export const work: WorkItem[] = [
         exhibit: {
           src: "/exhibits/milk-event.webp",
           caption: "An event page: details, tickets and, once it sells out, a waitlist.",
-        },
-      },
-    ],
-  },
-  {
-    year: "2026",
-    name: "Receipts",
-    caseNotes: [
-      {
-        label: "Receipts",
-        href: "/work/receipts",
-        summary:
-          "Show Receipts a hairstyle, keep the details you care about, like the cornrows or the colour, and it finds stylists whose real work matches. Every result says why it appeared.",
-        role: "Lead engineer",
-        years: "2026",
-        team: { label: "Team", value: "Me, leading coding agents" },
-        stage: "Preview access, 100 beta users",
-        stack: ["Go", "ConnectRPC", "Postgres", "pgvector", "Voyage"],
-        fact: "2,091 labelled eval cases",
-        live: { label: "receipts.beauty", href: "https://receipts.beauty" },
-        exhibit: {
-          src: "/exhibits/receipts-photo-search.webp",
-          caption: "Searching with a photo: pick a look, then see who has done that work.",
         },
       },
     ],

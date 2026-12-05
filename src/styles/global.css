@@ -604,6 +604,13 @@ html[data-theme="dark"] .booking-embed iframe {
     navigation: none;
   }
 
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(*):only-child,
+  ::view-transition-new(*):only-child {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
@@ -1212,6 +1219,57 @@ html[data-theme="dark"] .booking-embed iframe {
 ::view-transition-group(*) {
   animation-duration: 420ms;
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Changing page: the old one lifts away and the new one rises into place
+   under the header, which stays put. Going back runs it the other way. A
+   named piece on only one of the two pages (an exhibit) moves with its page. */
+::view-transition-old(root),
+::view-transition-old(*):only-child {
+  animation: page-leave 200ms ease-in both;
+}
+
+::view-transition-new(root),
+::view-transition-new(*):only-child {
+  animation: page-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+html[data-astro-transition="back"]::view-transition-old(root),
+html[data-astro-transition="back"]::view-transition-old(*):only-child {
+  animation-name: page-leave-back;
+}
+
+html[data-astro-transition="back"]::view-transition-new(root),
+html[data-astro-transition="back"]::view-transition-new(*):only-child {
+  animation-name: page-rise-back;
+}
+
+@keyframes page-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+}
+
+@keyframes page-leave-back {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes page-rise-back {
+  from {
+    opacity: 0;
+    transform: translateY(-80px);
+  }
 }
 
 .koi-pond {
