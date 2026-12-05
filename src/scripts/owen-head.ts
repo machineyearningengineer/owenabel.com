@@ -39,9 +39,10 @@ const RAGE_CHANCE = 0.4;
 const CHARGE = 900;
 const FIRE = 1800;
 const RAGE_MS = CHARGE + FIRE + 500;
-// Where his eyes are in the annoyed frame, in px from the head's corner.
-const EYES = [37, 62];
-const EYE_Y = 48;
+// Where his eyes are in the annoyed frame, as shares of the head's width and
+// height, so they hold at any size (96px in the corner, 144px on the 404).
+const EYES = [37 / 96, 62 / 96];
+const EYE_Y = 48 / 104;
 const SIGH_MS = 1000;
 const SHOCKED_MS = 1100;
 const DASH_MS = 320;
@@ -627,8 +628,7 @@ export function mountOwenHead(
     window.dispatchEvent(new CustomEvent(`koi:${kind}`, { detail }));
   const eyesAt = () => {
     const box = head.getBoundingClientRect();
-    const k = box.width / head.offsetWidth;
-    return EYES.map((eyeX) => [box.left + eyeX * k, box.top + EYE_Y * k]);
+    return EYES.map((eyeX) => [box.left + eyeX * box.width, box.top + EYE_Y * box.height]);
   };
 
   const rage = (then = coolDown) => {
