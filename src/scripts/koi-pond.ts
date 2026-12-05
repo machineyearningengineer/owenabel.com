@@ -1,6 +1,11 @@
 /**
  * Ink koi swimming under the ledger paper. Tap the paper to ripple the water;
- * nearby fish dart away. Drawn on a 2D canvas in the page's own ink and accent.
+ * nearby fish dart away. Each fish roams around its own spot, so they spread
+ * over the pond, and they keep a little room between them. Fast fish leave a
+ * small wake, and now and then one comes up and touches the surface. When the
+ * head on the homepage gets angry it sends `koi:panic` (how agitated, 0–3)
+ * and `koi:scare` (a point in the viewport), and the fish swim faster,
+ * twitch and flee. Drawn on a 2D canvas in the page's own ink and accent.
  */
 const SEGMENTS = 16;
 const RIPPLE_LIFE = 1.8;
@@ -15,16 +20,20 @@ type Fish = {
   speed: number;
   boost: number;
   size: number;
+  /** The spot it roams around, as shares of the pond's width and height. */
+  home: { x: number; y: number };
+  wakeAt: number;
   spine: { x: number; y: number }[];
   spots: number[];
 };
-type Ripple = { x: number; y: number; born: number };
+/** `size` 1 is a tap; wakes and surfacing fish make smaller rings. */
+type Ripple = { x: number; y: number; born: number; size: number };
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
-function spawn(width: number, height: number): Fish {
-  const x = random(width * 0.1, width * 0.9);
-  const y = random(height * 0.1, height * 0.9);
+function spawn(width: number, height: number, home: { x: number; y: number }): Fish {
+  const x = width * (home.x + random(-0.08, 0.08));
+  const y = height * (home.y + random(-0.08, 0.08));
   const heading = random(0, Math.PI * 2);
   const size = random(1.5, 2.1);
   return {
@@ -35,6 +44,8 @@ function spawn(width: number, height: number): Fish {
     speed: random(16, 26),
     boost: 0,
     size,
+    home,
+    wakeAt: 0,
     spine: Array.from({ length: SEGMENTS }, (_, i) => ({
       x: x - Math.cos(heading) * i * 5 * size,
       y: y - Math.sin(heading) * i * 5 * size,
@@ -72,6 +83,8 @@ export function mountKoiPond(canvas: HTMLCanvasElement, surface: HTMLElement, si
   let last = 0;
   let frame = 0;
   let visible = true;
+  let panic = 0;
+  let surfaceAt = random(4, 10);
 
   const readColours = () => {
     const style = getComputedStyle(document.documentElement);
@@ -87,27 +100,47 @@ export function mountKoiPond(canvas: HTMLCanvasElement, surface: HTMLElement, si
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    if (fish.length === 0 && width > 0)
-      fish = Array.from({ length: width < 600 ? Math.min(3, count) : count }, () =>
-        spawn(width, height),
+    if (fish.length === 0 && width > 0) {
+      // Spots spread across the pond, every other one low down near the bottom.
+      const total = width < 600 ? Math.min(4, count) : count;
+      fish = Array.from({ length: total }, (_, i) =>
+        spawn(width, height, { x: 0.12 + 0.76 * ((i * 0.618 + 0.3) % 1), y: i % 2 ? 0.86 : 0.42 }),
       );
+    }
   };
 
   const swim = (f: Fish, dt: number) => {
-    // Wander, and turn back toward the pond when near an edge.
-    f.turn += random(-1, 1) * dt * 1.2;
-    f.turn = Math.max(-0.8, Math.min(0.8, f.turn));
+    // Wander, drift back toward its spot when it strays, and turn back hard
+    // near an edge. Panic makes the wandering jumpy and the turns sharper.
+    const limit = 0.8 + panic;
+    f.turn += random(-1, 1) * dt * 1.2 * (1 + panic * 3);
+    f.turn = Math.max(-limit, Math.min(limit, f.turn));
     const margin = 90;
-    const toCentre = Math.atan2(height / 2 - f.y, width / 2 - f.x);
-    if (f.x < margin || f.x > width - margin || f.y < margin || f.y > height - margin) {
-      const delta = Math.atan2(Math.sin(toCentre - f.heading), Math.cos(toCentre - f.heading));
-      f.turn += delta * dt * 2.4;
+    const homeX = width * f.home.x - f.x;
+    const homeY = height * f.home.y - f.y;
+    const toHome = Math.atan2(homeY, homeX);
+    const homeward = Math.atan2(Math.sin(toHome - f.heading), Math.cos(toHome - f.heading));
+    const edge = f.x < margin || f.x > width - margin || f.y < margin || f.y > height - margin;
+    const stray = Math.hypot(homeX, homeY) / Math.min(width, height);
+    if (edge) f.turn += homeward * dt * 2.4;
+    else if (stray > 0.2) f.turn += homeward * dt * 0.6;
+    // Keep some room: turn away from any fish that comes too close.
+    for (const other of fish) {
+      const distance = Math.hypot(other.x - f.x, other.y - f.y);
+      if (other === f || distance > 110) continue;
+      const away = Math.atan2(f.y - other.y, f.x - other.x);
+      const delta = Math.atan2(Math.sin(away - f.heading), Math.cos(away - f.heading));
+      f.turn += delta * dt * 2 * (1 - distance / 110);
     }
     f.heading += f.turn * dt;
     f.boost *= Math.exp(-dt * 1.6);
-    const speed = f.speed * (1 + f.boost);
+    const speed = f.speed * (1 + f.boost + panic);
     f.x += Math.cos(f.heading) * speed * dt;
     f.y += Math.sin(f.heading) * speed * dt;
+    if (f.boost + panic > 1.2 && clock - f.wakeAt > 0.4) {
+      f.wakeAt = clock;
+      ripples.push({ x: f.x, y: f.y, born: clock, size: 0.3 });
+    }
     // The spine follows the head like a chain.
     f.spine[0] = { x: f.x, y: f.y };
     const gap = 5 * f.size;
@@ -197,7 +230,7 @@ export function mountKoiPond(canvas: HTMLCanvasElement, surface: HTMLElement, si
         ctx.globalAlpha = (1 - t) * 0.22;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(r.x, r.y, 12 + t * 150, 0, Math.PI * 2);
+        ctx.arc(r.x, r.y, (12 + t * 150) * r.size, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -217,8 +250,15 @@ export function mountKoiPond(canvas: HTMLCanvasElement, surface: HTMLElement, si
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     clock += dt;
+    panic *= Math.exp(-dt * 0.5);
     ripples = ripples.filter((r) => clock - r.born < RIPPLE_LIFE);
     for (const f of fish) swim(f, dt);
+    // Now and then a fish comes up and touches the surface.
+    if (clock > surfaceAt && fish.length > 0) {
+      const riser = fish[Math.floor(Math.random() * fish.length)]!;
+      surfaceAt = clock + random(6, 14);
+      ripples.push({ x: riser.x, y: riser.y, born: clock, size: 0.5 });
+    }
     draw();
   };
 
@@ -231,6 +271,21 @@ export function mountKoiPond(canvas: HTMLCanvasElement, surface: HTMLElement, si
     if (!animating()) return;
     last = performance.now();
     frame = requestAnimationFrame(tick);
+  };
+
+  // Ripple the water at a viewport point; nearby fish dart away from it.
+  const scare = (clientX: number, clientY: number) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    ripples.push({ x, y, born: clock, size: 1 });
+    for (const f of fish) {
+      const distance = Math.hypot(f.x - x, f.y - y);
+      if (distance > 240) continue;
+      f.heading = Math.atan2(f.y - y, f.x - x) + random(-0.4, 0.4);
+      f.turn = 0;
+      f.boost = 5 * (1 - distance / 240) + 1;
+    }
   };
 
   let tap: { id: number; x: number; y: number; at: number } | null = null;
@@ -253,19 +308,23 @@ export function mountKoiPond(canvas: HTMLCanvasElement, surface: HTMLElement, si
       if (!start || start.id !== event.pointerId || !animating()) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) return;
       if (performance.now() - start.at > 600) return;
-      const rect = canvas.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      ripples.push({ x, y, born: clock });
-      for (const f of fish) {
-        const distance = Math.hypot(f.x - x, f.y - y);
-        if (distance > 240) continue;
-        f.heading = Math.atan2(f.y - y, f.x - x) + random(-0.4, 0.4);
-        f.turn = 0;
-        f.boost = 5 * (1 - distance / 240) + 1;
-      }
+      scare(event.clientX, event.clientY);
     },
     { passive: true },
+  );
+  window.addEventListener(
+    "koi:panic",
+    (event) => {
+      if (event instanceof CustomEvent) panic = Math.max(panic, Number(event.detail) || 0);
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "koi:scare",
+    (event) => {
+      if (event instanceof CustomEvent && animating()) scare(event.detail.x, event.detail.y);
+    },
+    { signal },
   );
 
   const intersection = new IntersectionObserver(([entry]) => {

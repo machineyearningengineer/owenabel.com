@@ -620,6 +620,9 @@ export function mountOwenHead(
   // stay put if it scrolls.
   const overlay = (className: string, css: string, keyframes: Keyframe[], ms: number, delay = 0) =>
     effect(`head-fx ${className}`, css, keyframes, ms, delay, document.body);
+  // Tell the koi under the page: `panic` (0–3) or `scare` at a viewport point.
+  const koi = (kind: string, detail: unknown) =>
+    window.dispatchEvent(new CustomEvent(`koi:${kind}`, { detail }));
   const eyesAt = () => {
     const box = head.getBoundingClientRect();
     const k = box.width / head.offsetWidth;
@@ -629,6 +632,7 @@ export function mountOwenHead(
   const rage = () => {
     rageTimers.length = 0;
     feel("rage", ANNOYED, RAGE_MS, coolDown);
+    koi("panic", 1.2);
     const main = head.closest("main");
     const [[ex, ey]] = eyesAt();
     overlay(
@@ -667,6 +671,7 @@ export function mountOwenHead(
 
     later(CHARGE, () => {
       zap(0, FIRE / 1000);
+      koi("panic", 2.5);
       main?.animate(
         Array.from({ length: 12 }, (_, i) => ({
           translate:
@@ -721,6 +726,8 @@ export function mountOwenHead(
         if (reach === 1 && now - scorchedAt > 34) {
           scorchedAt = now;
           trail.push([tx + scrollX, ty + scrollY]);
+          // The water boils where the beams pass, and the fish flee it.
+          if (trail.length % 6 === 1) koi("scare", { x: tx, y: ty });
           overlay(
             "head-scorch",
             `left:${tx + scrollX}px;top:${ty + scrollY}px;rotate:${Math.random() * 60 - 30}deg`,
@@ -770,6 +777,8 @@ export function mountOwenHead(
   // The impact frame, then the aftermath.
   const land = (tx: number, ty: number, trail: number[][]) => {
     tone("sine", 130, 38, 0, 0.45, 0.12);
+    koi("panic", 3);
+    koi("scare", { x: tx, y: ty });
     overlay(
       "head-flash head-invert",
       "",
@@ -857,7 +866,10 @@ export function mountOwenHead(
     if (clicks.length >= ANNOY_AFTER_CLICKS) {
       clicks = [];
       if (!reducedMotion.matches && Math.random() < RAGE_CHANCE) rage();
-      else feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
+      else {
+        feel("annoyed", ANNOYED, ANNOYED_MS, coolDown);
+        koi("panic", 0.8);
+      }
     } else if (clicks.length >= TEARY_AFTER_CLICKS) {
       feel("teary", TEARY, TEARY_MS, settle);
     } else {
